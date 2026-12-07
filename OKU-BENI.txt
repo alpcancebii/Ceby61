@@ -1,0 +1,12 @@
+LAST SOUL 2.0 — PWA paketi (çevrimdışı oynanabilir, ana ekrana eklenebilir)
+
+Bu klasörü olduğu gibi herhangi bir HTTPS statik barındırmaya yükle
+(ör. GitHub Pages, Netlify, Cloudflare Pages — hepsinin ücretsiz planı yeterli).
+
+1. Klasördeki 5 dosyayı (index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png) aynı klasöre koy.
+2. Siteyi telefonda aç, bir kez oyunu başlat (dosyalar önbelleğe alınır).
+3. iPhone: Safari > Paylaş > Ana Ekrana Ekle.  Android: Chrome menüsü > Uygulamayı yükle.
+4. Sonrasında internet olmadan da açılır.
+
+Not: Service worker yalnızca https:// (veya localhost) üzerinden çalışır; dosyayı doğrudan
+cihazdan açarsan oyun yine çalışır ama çevrimdışı önbellek ve ana ekran kurulumu olmaz.
