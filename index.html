@@ -417,6 +417,10 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 .edC{width:100%;height:200px;border-radius:1em;display:block;touch-action:none;margin:.3em 0}
 .edInfo{font-size:.66em;color:#cfc5f0;text-align:center;margin-bottom:.4em}
 .edBar{display:flex;gap:.4em;margin-bottom:.45em}.edBar .btn{flex:1;font-size:.66em}.edBar label{flex:1;font-size:.58em;color:#a99bd6;display:flex;flex-direction:column;gap:.2em}.edBar select{height:2.4em;margin:0;padding:0 .5em}
+.netMe{font-size:.7em;color:#cfc5f0;margin:.4em 0 .6em;line-height:1.6}.netMe b{color:#fff}
+.lnk{background:none;border:0;color:#8f83b8;text-decoration:underline;font-size:.95em;padding:0 .3em}
+.netFr{display:flex;flex-wrap:wrap;gap:.35em;margin:.2em 0 .4em}.netFr .btn{width:auto!important;margin:0!important;flex:none}
+.netAlt{margin-top:1em;font-size:.72em;color:#8f83b8}.netAlt summary{cursor:pointer;margin-bottom:.5em}.netAlt .btn{font-size:1.1em}
 </style>
 </head>
 <body>
@@ -4173,7 +4177,7 @@ async function unpackDesc(code,kind){const f=findCode(code);
   if(f.kind!==kind)throw new Error(kind==='A'?'Bu senin kendi DAVET kodun. Arkadaşının sana geri gönderdiği CEVAP kodunu (LS1A…) yapıştır.':'Bu bir CEVAP kodu. Odayı kuran arkadaşının gönderdiği DAVET kodunu (LS1O…) yapıştır.');
   code=f.code;return JSON.parse(await unzipText(code.slice(4)))}
 function netReset(){try{NET.dc&&NET.dc.close();NET.pc&&NET.pc.close()}catch(e){}Object.assign(NET,{pc:null,dc:null,role:'',state:'idle',remote:null,result:null})}
-function netWire(dc){NET.dc=dc;dc.onopen=()=>{NET.state='open';sfx('unlock');toast('Arkadaşına bağlandın!','star');netSend({t:'hi',n:S.name||'Ruh',c:S.sel});renderOnline()};
+function netWire(dc){NET.dc=dc;dc.onopen=()=>{NET.state='open';sfx('unlock');toast('Arkadaşına bağlandın!','star');netSend({t:'hi',n:S.netName||S.name||'Ruh',c:S.sel});renderOnline()};
   dc.onclose=()=>{if(NET.state==='open')toast('Bağlantı koptu','lock');NET.state='closed';renderOnline()};
   dc.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}netOnMsg(m)}}
 async function netHost(){if(!window.RTCPeerConnection){toast(window.self!==window.top?'Online yarış Claude içinde çalışmaz: oyunu Chrome/Safari’de kendi adresinden aç':'Bu tarayıcı WebRTC desteklemiyor: Chrome veya Safari kullan','lock');return}netReset();NET.role='host';NET.state='offer';const pc=new RTCPeerConnection(RTC_CFG);NET.pc=pc;
@@ -4226,22 +4230,31 @@ function renderOnline(){
   if(curScreen!=='onlineS')return;document.querySelectorAll('#onTabs button').forEach(b=>b.classList.toggle('on',b.dataset.ot===onTab));
   const el=$('onList');let h='';
   if(onTab==='race'){
-    h+='<div class="skNote">Arkadaşınla aynı anda, aynı parkurda yarış. Birbirinize çarpmazsınız; rakibini yarı saydam görürsün. Sunucu yok: iki kısa kodu WhatsApp vb. ile değiş tokuş edersiniz. Yarışta yetenekler, lütuflar ve portallar kapalıdır.</div>';
     const st=NET.state;
-    if(st==='idle'||st==='closed'||st==='failed'){
-      if(st==='failed')h+='<div class="netWarn">Bağlantı kurulamadı. Bazı mobil ağlar doğrudan bağlantıya izin vermez; Wi-Fi ile tekrar deneyin.</div>';
-      h+='<button class="btn pri" id="nHost">'+IC.play+' ODA KUR (DAVET KODU AL)</button><div class="netOr">ya da</div><textarea id="nIn" class="netIn" placeholder="Arkadaşının gönderdiği davet kodunu buraya yapıştır (LS1O…)"></textarea><button class="btn" id="nJoin">KATIL</button>';
-    }else if(st==='offer'){
-      h+='<div class="netStep">1 · Bu davet kodunu arkadaşına gönder</div><textarea class="netIn" readonly id="nCode">'+esc(NET.code||'hazırlanıyor…')+'</textarea><button class="btn sm" id="nCopy">'+IC.share+' KOPYALA / PAYLAŞ</button>'+
-        '<div class="netStep">2 · Arkadaşının sana geri gönderdiği cevap kodunu yapıştır</div><textarea id="nIn" class="netIn" placeholder="LS1A…"></textarea><button class="btn pri" id="nAcc">BAĞLAN</button><button class="btn sm" id="nCancel">İPTAL</button>';
-    }else if(st==='answer'){
-      h+='<div class="netStep">Bu cevap kodunu odayı kuran arkadaşına geri gönder</div><textarea class="netIn" readonly id="nCode">'+esc(NET.code)+'</textarea><button class="btn sm" id="nCopy">'+IC.share+' KOPYALA / PAYLAŞ</button><div class="netWait">Arkadaşının bağlanması bekleniyor…</div><button class="btn sm" id="nCancel">İPTAL</button>';
-    }else if(st==='connecting'){h+='<div class="netWait">Bağlanıyor…</div><button class="btn sm" id="nCancel">İPTAL</button>'}
-    else if(st==='open'){
-      h+='<div class="netOk">'+IC.check+' Bağlı: <b>'+esc(NET.remoteName)+'</b></div>'+(NET.role==='host'?'<button class="btn pri" id="nGo">'+IC.play+' YARIŞI BAŞLAT</button>':'<div class="netWait">Oda sahibi yarışı başlatınca otomatik başlayacak.</div>')+
-        '<button class="btn sm" id="nCancel">BAĞLANTIYI KES</button>';
+    if(!S.netName){
+      h+='<div class="skNote">Arkadaşlarının seni bulabilmesi için bir kullanıcı adı seç. (3-16 harf/rakam)</div><input class="netIn one" id="uName" maxlength="16" placeholder="kullanıcı adın" autocapitalize="off" autocorrect="off"><button class="btn pri" id="uSave">KAYDET</button>';
+    }else{
+      const sc=SIG.state==='open'?'<span style="color:#7dff9a">● çevrimiçi</span>':SIG.state==='taken'?'<span style="color:#ff9ab8">● bu ad şu an başka cihazda kullanımda</span>':SIG.state==='error'?'<span style="color:#ff9ab8">● sunucuya ulaşılamadı</span>':'<span style="color:#ffd36a">● bağlanıyor…</span>';
+      h+='<div class="netMe">Kullanıcı adın: <b>@'+esc(S.netName)+'</b> '+sc+' <button class="lnk" id="uEdit">değiştir</button></div>';
+      if(SIG.state==='taken')h+='<div class="netWarn">“'+esc(S.netName)+'” şu an başka bir cihazda açık. Başka bir ad seç ya da diğer cihazdaki oyunu kapat.</div>';
+      if(st==='idle'||st==='closed'||st==='failed'){
+        if(st==='failed')h+='<div class="netWarn">Bağlantı kurulamadı. Bazı mobil hatlar doğrudan bağlantıya izin vermez; ikiniz de Wi-Fi ile tekrar deneyin.</div>';
+        h+='<div class="netStep">Arkadaşını davet et</div><input class="netIn one" id="fName" maxlength="16" placeholder="arkadaşının kullanıcı adı" autocapitalize="off" autocorrect="off"><button class="btn pri" id="fInv">'+IC.play+' DAVET ET</button>';
+        const fr=(S.netFriends||[]).slice(0,6);if(fr.length)h+='<div class="netFr">'+fr.map(f=>'<button class="btn sm" data-fr="'+esc(f)+'">@'+esc(f)+'</button>').join('')+'</div>';
+        h+='<div class="skNote">Arkadaşının da oyunu açmış ve kullanıcı adı seçmiş olması yeterli; davet ekranına düşer, “Kabul et”e basar.</div>';
+        h+='<details class="netAlt"><summary>Yedek yöntem: kodla bağlan</summary><button class="btn" id="nHost">DAVET KODU AL</button><textarea id="nIn" class="netIn" placeholder="Arkadaşının gönderdiği davet kodunu yapıştır"></textarea><button class="btn" id="nJoin">KODLA KATIL</button></details>';
+      }else if(st==='inviting'){h+='<div class="netWait">@'+esc(NET.peer)+' kişisine davet gönderildi.<br>Kabul etmesi bekleniyor…</div><button class="btn sm" id="nCancel">İPTAL</button>'}
+      else if(st==='offer'){
+        h+='<div class="netStep">1 · Bu davet kodunu arkadaşına gönder</div><textarea class="netIn" readonly id="nCode">'+esc(NET.code||'hazırlanıyor…')+'</textarea><button class="btn sm" id="nCopy">'+IC.share+' KOPYALA / PAYLAŞ</button>'+
+          '<div class="netStep">2 · Arkadaşının geri gönderdiği cevap kodunu yapıştır</div><textarea id="nIn" class="netIn" placeholder="LS1A…"></textarea><button class="btn pri" id="nAcc">BAĞLAN</button><button class="btn sm" id="nCancel">İPTAL</button>';
+      }else if(st==='answer'){
+        h+='<div class="netStep">Bu cevap kodunu odayı kuran arkadaşına geri gönder</div><textarea class="netIn" readonly id="nCode">'+esc(NET.code)+'</textarea><button class="btn sm" id="nCopy">'+IC.share+' KOPYALA / PAYLAŞ</button><div class="netWait">Arkadaşının bağlanması bekleniyor…</div><button class="btn sm" id="nCancel">İPTAL</button>';
+      }else if(st==='connecting'){h+='<div class="netWait">Bağlanıyor…</div><button class="btn sm" id="nCancel">İPTAL</button>'}
+      else if(st==='open'){
+        h+='<div class="netOk">'+IC.check+' Bağlı: <b>'+esc(NET.remoteName)+'</b></div>'+(NET.role==='host'?'<button class="btn pri" id="nGo">'+IC.play+' YARIŞI BAŞLAT</button>':'<div class="netWait">Davet eden yarışı başlatınca otomatik başlayacak.</div>')+'<button class="btn sm" id="nCancel">BAĞLANTIYI KES</button>';
+      }
     }
-    h+='<div class="skNote">Yarış istatistiği: '+(S.st.raceWins||0)+' galibiyet / '+(S.st.raceGames||0)+' yarış</div>';
+    h+='<div class="skNote">Aynı parkurda yarışırsınız, birbirinize çarpmazsınız. Yarışta yetenekler, lütuflar ve portallar kapalıdır. İstatistik: '+(S.st.raceWins||0)+' galibiyet / '+(S.st.raceGames||0)+' yarış</div>';
   }else if(onTab==='rank'||onTab==='clan'){
     if(!srvReady())h+='<div class="netWarn"><b>Sunucu bağlı değil.</b><br>Dünya sıralaması ve klanlar gerçek bir sunucu gerektirir. Oyunda sahte sıralama ya da sahte oyuncu gösterilmez. Kurulum dosyaları pakette: <b>server/README.md</b> (Supabase, ücretsiz katman). Kurulum bitince adresi “Sunucu” sekmesine gir.</div>';
     else h+='<div id="srvBox" class="netWait">Yükleniyor…</div>';
@@ -4251,7 +4264,11 @@ function renderOnline(){
   el.innerHTML=h;
   const on=(id,f)=>{const b=$(id);if(b)b.addEventListener('click',f)};
   on('nHost',()=>netHost().catch(e=>toast('Hata: '+e.message,'lock')));on('nJoin',()=>netJoin($('nIn').value).catch(e=>toast('Hata: '+e.message,'lock')));on('nAcc',()=>netAccept($('nIn').value).catch(e=>toast('Hata: '+e.message,'lock')));
-  on('nCancel',()=>{netReset();renderOnline()});on('nGo',raceStartHost);
+  on('nCancel',()=>{if(NET.state==='inviting'&&NET.peer)sigSend({type:'ANSWER',dst:peerId(NET.peer),payload:{v:'ls1',cancel:1}});netReset();renderOnline()});
+  on('uSave',()=>{const n=normName($('uName').value);if(n.length<3)return toast('En az 3 harf/rakam','lock');S.netName=n;save();sigConnect(true);renderOnline()});
+  on('uEdit',()=>{S.netName='';save();sigClose();renderOnline()});
+  on('fInv',()=>netInvite($('fName').value));
+  document.querySelectorAll('[data-fr]').forEach(b=>b.addEventListener('click',()=>netInvite(b.dataset.fr)));on('nGo',raceStartHost);
   on('nCopy',async()=>{const link=/^https?:/.test(location.protocol)&&window.self===window.top?location.origin+location.pathname:'';const t=NET.role==='host'?('LAST SOUL yarış daveti! '+(link?'Linke dokun, oyun açılınca otomatik katılırsın:\n'+link+'#j='+encodeURIComponent(NET.code)+'\n\nYa da bu kodu ONLINE → KATIL kısmına yapıştır:\n':'Bu kodu ONLINE → KATIL kısmına yapıştır:\n')+NET.code):('Cevap kodum (ONLINE’da BAĞLAN kısmına yapıştır):\n'+NET.code);try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Kopyalandı','check')}}catch(e){const ta=$('nCode');ta.select();try{document.execCommand('copy');toast('Kopyalandı','check')}catch(_){}}});
   on('sSave',async()=>{S.srv.url=$('sUrl').value.trim();S.srv.key=$('sKey').value.trim();S.srv.token='';S.srv.refresh='';save();if(!srvReady()){toast('Adres https:// ile başlamalı','lock');return}try{await srvAuth();S.srv.lastErr='';toast('Sunucuya bağlanıldı','check')}catch(e){S.srv.lastErr=String(e.message||e);toast('Bağlanılamadı','lock')}renderOnline()});
   if((onTab==='rank'||onTab==='clan')&&srvReady())loadSrvTab();
@@ -4268,6 +4285,63 @@ async function loadSrvTab(){const box=$('srvBox');if(!box)return;try{
 /* invite link: page opened with #j=<invite code> → go straight to joining */
 (function autoJoin(){const m=location.hash.match(/[#&]j=([^&]+)/);if(!m)return;let code;try{code=decodeURIComponent(m[1])}catch(e){code=m[1]}
   history.replaceState(null,'',location.pathname);setTimeout(()=>{onTab='race';show('onlineS');netJoin(code.replace(/ /g,'+')).catch(e=>toast('Hata: '+e.message,'lock'))},1200)})();
+
+/* ================= username invites (signaling via the free public PeerJS broker) =================
+   The broker only relays the two connection descriptions between usernames; the race itself is
+   still peer-to-peer. Usernames are held while the game is open (not reserved forever). */
+const BROKER={url:'wss://0.peerjs.com/peerjs',key:'peerjs'};
+const SIG={ws:null,state:'off',hb:null,retry:0,timer:null};
+function normName(v){const m={'ç':'c','ğ':'g','ı':'i','i̇':'i','ö':'o','ş':'s','ü':'u'};return String(v||'').toLowerCase().replace(/[çğıöşü]/g,c=>m[c]).replace(/[^a-z0-9]/g,'').slice(0,16)}
+function peerId(n){return 'lastsoul-'+normName(n)}
+function sigSend(m){try{if(SIG.ws&&SIG.ws.readyState===1)SIG.ws.send(JSON.stringify(m))}catch(e){}}
+function sigClose(){clearInterval(SIG.hb);clearTimeout(SIG.timer);try{SIG.ws&&SIG.ws.close()}catch(e){}SIG.ws=null;SIG.state='off'}
+function sigConnect(force){
+  if(!S.netName||!window.RTCPeerConnection||!window.WebSocket)return;if(SIG.ws&&!force)return;sigClose();
+  if(!S.netToken){S.netToken=Math.random().toString(36).slice(2,12);save()}
+  const B=window.__BROKER||BROKER;SIG.state='connecting';let ws;
+  try{ws=new WebSocket(B.url+'?key='+B.key+'&id='+encodeURIComponent(peerId(S.netName))+'&token='+S.netToken+'&version=1.5.4')}catch(e){SIG.state='error';return}
+  SIG.ws=ws;
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}sigOnMsg(m)};
+  ws.onclose=()=>{if(SIG.ws!==ws)return;clearInterval(SIG.hb);SIG.ws=null;if(SIG.state!=='taken'){SIG.state='error';SIG.timer=setTimeout(()=>sigConnect(),Math.min(30000,2000*(++SIG.retry)))}if(curScreen==='onlineS')renderOnline()};
+  ws.onerror=()=>{};
+}
+function sigOnMsg(m){
+  const t=m.type;
+  if(t==='OPEN'){SIG.state='open';SIG.retry=0;clearInterval(SIG.hb);SIG.hb=setInterval(()=>sigSend({type:'HEARTBEAT'}),5000)}
+  else if(t==='ID-TAKEN'){SIG.state='taken'}
+  else if(t==='ERROR'){SIG.state='error'}
+  else if(t==='EXPIRE'){if(NET.state==='inviting'){toast('@'+NET.peer+' şu an çevrimiçi değil (oyunu açık olmalı)','lock');netReset()}}
+  else if(t==='OFFER'&&m.payload&&m.payload.v==='ls1')inviteReceived(m.src,m.payload);
+  else if(t==='ANSWER'&&m.payload&&m.payload.v==='ls1')inviteAnswered(m.src,m.payload);
+  if(curScreen==='onlineS')renderOnline();
+}
+async function netInvite(name){const n=normName(name);if(n.length<3)return toast('Arkadaşının kullanıcı adını yaz','lock');if(n===S.netName)return toast('Kendini davet edemezsin','lock');
+  if(SIG.state!=='open'){toast('Sunucuya bağlı değilsin, birkaç saniye sonra tekrar dene','lock');sigConnect();return}
+  netReset();NET.role='host';NET.state='inviting';NET.peer=n;renderOnline();
+  const pc=new RTCPeerConnection(RTC_CFG);NET.pc=pc;pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){NET.state='failed';renderOnline()}};
+  netWire(pc.createDataChannel('race',{ordered:false,maxRetransmits:0}));await pc.setLocalDescription(await pc.createOffer());await waitIce(pc);
+  if(NET.pc!==pc)return;sigSend({type:'OFFER',dst:peerId(n),payload:{v:'ls1',sdp:pc.localDescription.sdp,n:S.netName,c:S.sel}});
+  S.netFriends=[n].concat((S.netFriends||[]).filter(x=>x!==n)).slice(0,8);save();
+  clearTimeout(NET.invT);NET.invT=setTimeout(()=>{if(NET.state==='inviting'&&NET.pc===pc){toast('@'+n+' daveti kabul etmedi','lock');netReset();renderOnline()}},60000)}
+let pendingInvite=null;
+function inviteReceived(src,p){const from=normName(p.n||String(src).replace('lastsoul-',''));
+  if(NET.state==='open'||NET.state==='connecting'||NET.state==='inviting'){sigSend({type:'ANSWER',dst:src,payload:{v:'ls1',decline:'busy'}});return}
+  pendingInvite={src,p,from,at:Date.now()};if(G.state!=='play'&&G.state!=='dying')showInvite()}
+function showInvite(){const iv=pendingInvite;if(!iv)return;pendingInvite=null;if(Date.now()-iv.at>55000)return;vib([40,40,40]);
+  storyOverlay('YARIŞ DAVETİ','@'+iv.from+' seni online yarışa davet ediyor.','#ffd36a',[['KABUL ET','','Aynı parkurda yarışırsınız'],['REDDET','']],k=>{if(k===0)acceptInvite(iv);else sigSend({type:'ANSWER',dst:iv.src,payload:{v:'ls1',decline:'no'}})})}
+setInterval(()=>{if(pendingInvite&&G.state!=='play'&&G.state!=='dying')showInvite()},1000);
+async function acceptInvite(iv){netReset();NET.role='guest';NET.state='connecting';NET.peer=iv.from;NET.remoteName=iv.from;NET.remoteChar=CH[iv.p.c]?iv.p.c:'lost';onTab='race';if(G.state==='play')return;if(curScreen!=='onlineS')show('onlineS');else renderOnline();
+  const pc=new RTCPeerConnection(RTC_CFG);NET.pc=pc;pc.ondatachannel=e=>netWire(e.channel);pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){NET.state='failed';renderOnline()}};
+  await pc.setRemoteDescription({type:'offer',sdp:iv.p.sdp});await pc.setLocalDescription(await pc.createAnswer());await waitIce(pc);
+  sigSend({type:'ANSWER',dst:iv.src,payload:{v:'ls1',sdp:pc.localDescription.sdp,n:S.netName,c:S.sel}});
+  S.netFriends=[iv.from].concat((S.netFriends||[]).filter(x=>x!==iv.from)).slice(0,8);save()}
+async function inviteAnswered(src,p){
+  if(p.cancel){if(pendingInvite&&pendingInvite.src===src)pendingInvite=null;const el=$('storyS');if(el&&el.classList.contains('on')&&$('stT').textContent==='YARIŞ DAVETİ'){el.classList.remove('on');toast('Davet iptal edildi','lock')}return}
+  if(NET.state!=='inviting'||peerId(NET.peer)!==src)return;clearTimeout(NET.invT);
+  if(p.decline){toast(p.decline==='busy'?'@'+NET.peer+' şu an başka bir yarışta':'@'+NET.peer+' daveti reddetti','lock');netReset();renderOnline();return}
+  NET.remoteName=normName(p.n)||NET.peer;NET.remoteChar=CH[p.c]?p.c:'lost';NET.state='connecting';await NET.pc.setRemoteDescription({type:'answer',sdp:p.sdp});renderOnline()}
+setTimeout(()=>sigConnect(),1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.netName&&!SIG.ws)sigConnect()});
 
 /* ================= BOOT ================= */
 function prewarm(){
