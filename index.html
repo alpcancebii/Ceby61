@@ -4163,11 +4163,15 @@ function edRead(){const L=ED.L;L.name=$('edName').value.trim()||'Parkur';L.w=+$(
    2) Rankings + clans: real backend (Supabase). Off until a server is configured; nothing is faked. */
 const RTC_CFG={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
 const NET={pc:null,dc:null,role:'',state:'idle',remote:null,remoteName:'',remoteChar:'lost',lastSend:0,rematch:0,result:null};
-async function zipText(s){try{if(window.CompressionStream){const cs=new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let b='';buf.forEach(x=>b+=String.fromCharCode(x));return 'Z'+btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}}catch(e){}return 'P'+btoa(unescape(encodeURIComponent(s)))}
+async function zipText(s){try{if(window.CompressionStream){const cs=new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let b='';buf.forEach(x=>b+=String.fromCharCode(x));return 'Z'+btoa(b).replace(/=+$/,'')}}catch(e){}return 'P'+btoa(unescape(encodeURIComponent(s)))}
 async function unzipText(s){s=s.trim();if(s[0]==='Z'){let b=s.slice(1).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return await new Response(ds).text()}if(s[0]==='P')return decodeURIComponent(escape(atob(s.slice(1))));throw new Error('kod')}
 function waitIce(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,4000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}})})}
 async function packDesc(pc,kind){await waitIce(pc);return 'LS1'+kind+(await zipText(JSON.stringify({sdp:pc.localDescription.sdp,n:S.name||'Ruh',c:S.sel})))}
-async function unpackDesc(code,kind){code=(code||'').replace(/\s+/g,'');if(code.slice(0,4)!=='LS1'+kind)throw new Error(kind==='O'?'Bu bir davet kodu değil':'Bu bir cevap kodu değil');return JSON.parse(await unzipText(code.slice(4)))}
+function findCode(text){const t=String(text||'').replace(/\s+/g,'');const m=t.match(/LS1([OA])([A-Za-z0-9+\/_\-=]{20,})/);return m?{kind:m[1],code:'LS1'+m[1]+m[2]}:null}
+async function unpackDesc(code,kind){const f=findCode(code);
+  if(!f)throw new Error('Kod bulunamadı. Mesajın tamamını kopyalayıp yapıştır.');
+  if(f.kind!==kind)throw new Error(kind==='A'?'Bu senin kendi DAVET kodun. Arkadaşının sana geri gönderdiği CEVAP kodunu (LS1A…) yapıştır.':'Bu bir CEVAP kodu. Odayı kuran arkadaşının gönderdiği DAVET kodunu (LS1O…) yapıştır.');
+  code=f.code;return JSON.parse(await unzipText(code.slice(4)))}
 function netReset(){try{NET.dc&&NET.dc.close();NET.pc&&NET.pc.close()}catch(e){}Object.assign(NET,{pc:null,dc:null,role:'',state:'idle',remote:null,result:null})}
 function netWire(dc){NET.dc=dc;dc.onopen=()=>{NET.state='open';sfx('unlock');toast('Arkadaşına bağlandın!','star');netSend({t:'hi',n:S.name||'Ruh',c:S.sel});renderOnline()};
   dc.onclose=()=>{if(NET.state==='open')toast('Bağlantı koptu','lock');NET.state='closed';renderOnline()};
@@ -4248,7 +4252,7 @@ function renderOnline(){
   const on=(id,f)=>{const b=$(id);if(b)b.addEventListener('click',f)};
   on('nHost',()=>netHost().catch(e=>toast('Hata: '+e.message,'lock')));on('nJoin',()=>netJoin($('nIn').value).catch(e=>toast('Hata: '+e.message,'lock')));on('nAcc',()=>netAccept($('nIn').value).catch(e=>toast('Hata: '+e.message,'lock')));
   on('nCancel',()=>{netReset();renderOnline()});on('nGo',raceStartHost);
-  on('nCopy',async()=>{const t=NET.code;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Kopyalandı','check')}}catch(e){const ta=$('nCode');ta.select();try{document.execCommand('copy');toast('Kopyalandı','check')}catch(_){}}});
+  on('nCopy',async()=>{const link=/^https?:/.test(location.protocol)&&window.self===window.top?location.origin+location.pathname:'';const t=NET.role==='host'?('LAST SOUL yarış daveti! '+(link?'Linke dokun, oyun açılınca otomatik katılırsın:\n'+link+'#j='+encodeURIComponent(NET.code)+'\n\nYa da bu kodu ONLINE → KATIL kısmına yapıştır:\n':'Bu kodu ONLINE → KATIL kısmına yapıştır:\n')+NET.code):('Cevap kodum (ONLINE’da BAĞLAN kısmına yapıştır):\n'+NET.code);try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Kopyalandı','check')}}catch(e){const ta=$('nCode');ta.select();try{document.execCommand('copy');toast('Kopyalandı','check')}catch(_){}}});
   on('sSave',async()=>{S.srv.url=$('sUrl').value.trim();S.srv.key=$('sKey').value.trim();S.srv.token='';S.srv.refresh='';save();if(!srvReady()){toast('Adres https:// ile başlamalı','lock');return}try{await srvAuth();S.srv.lastErr='';toast('Sunucuya bağlanıldı','check')}catch(e){S.srv.lastErr=String(e.message||e);toast('Bağlanılamadı','lock')}renderOnline()});
   if((onTab==='rank'||onTab==='clan')&&srvReady())loadSrvTab();
 }
@@ -4260,6 +4264,10 @@ async function loadSrvTab(){const box=$('srvBox');if(!box)return;try{
     $('cLeave').addEventListener('click',async()=>{try{await srvClanLeave();toast('Klandan ayrıldın','check');loadSrvTab()}catch(e){toast(e.message,'lock')}});
     box.querySelectorAll('[data-cj]').forEach(b=>b.addEventListener('click',async()=>{try{await srvClanJoin(b.dataset.cj);toast('Klana katıldın','star');loadSrvTab()}catch(e){toast(e.message,'lock')}}))}
  }catch(e){box.className='netWarn';box.textContent='Sunucu hatası: '+(e.message||e)}}
+
+/* invite link: page opened with #j=<invite code> → go straight to joining */
+(function autoJoin(){const m=location.hash.match(/[#&]j=([^&]+)/);if(!m)return;let code;try{code=decodeURIComponent(m[1])}catch(e){code=m[1]}
+  history.replaceState(null,'',location.pathname);setTimeout(()=>{onTab='race';show('onlineS');netJoin(code.replace(/ /g,'+')).catch(e=>toast('Hata: '+e.message,'lock'))},1200)})();
 
 /* ================= BOOT ================= */
 function prewarm(){
