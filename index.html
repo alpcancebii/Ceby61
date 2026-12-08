@@ -4647,7 +4647,7 @@ function pushOn(){try{return pushSupported()&&Notification.permission==='granted
 function pushBanner(){if(pushOn())return '';
   return '<div class="pushCard"><div><b>🔔 BİLDİRİMLERİ AÇ</b><small>Arkadaşların seni oyuna çağırınca telefonuna bildirim gelsin.</small></div><button class="btn sm pri" id="pbOn">AÇ</button></div>'}
 async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
-  if(!sub){const r=await fetch(PUSH_FN(),{headers:{apikey:SB.key}});if(!r.ok)throw new Error('NOFN');const k=(await r.json()).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(k)})}
+  if(!sub){await sbAuth();const r=await fetch(PUSH_FN(),{headers:{apikey:SB.key,Authorization:'Bearer '+SO.sess.access_token}});if(!r.ok)throw new Error('NOFN');const k=(await r.json()).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(k)})}
   const j=sub.toJSON();await rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:navigator.userAgent.slice(0,200)});try{localStorage.setItem('ls_push','1')}catch(e){}}
 async function pushEnable(){
   if(!SO.me)return toast('Önce giriş yap','lock');
