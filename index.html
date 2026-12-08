@@ -4570,7 +4570,10 @@ async function sbFetch(path,opt){opt=opt||{};const h={apikey:SB.key,'Content-Typ
 function sbTok(j){SO.sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),user:j.user||(SO.sess&&SO.sess.user)};soSave();RT.token()}
 async function sbAuth(){
   if(SO.sess&&SO.sess.expires_at>Date.now()/1000+60)return true;
-  if(SO.sess&&SO.sess.refresh_token){try{sbTok(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:SO.sess.refresh_token},noAuth:1}));return true}catch(e){if(e.status&&e.status<500){SO.sess=null;soSave()}else throw e}}
+  if(SO.sess&&SO.sess.refresh_token){try{sbTok(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:SO.sess.refresh_token},noAuth:1}));return true}catch(e){
+    let st=null;try{st=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(_){}
+    if(st&&st.refresh_token&&st.refresh_token!==SO.sess.refresh_token){SO.sess=st;if(st.expires_at>Date.now()/1000+60)return true;return sbAuth()}
+    if(e.status===400||e.status===401||e.status===403){SO.sess=null;soSave()}else throw e}}
   const e=new Error('NOAUTH');e.noauth=1;throw e}
 async function rpc(fn,args){await sbAuth();try{return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}catch(e){if(e.status===401){SO.sess.expires_at=0;await sbAuth();return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}throw e}}
 /* ---------------- Realtime (Phoenix protocol, vsn 1.0.0) ---------------- */
@@ -4660,21 +4663,28 @@ async function socialBoot(){
     if(!SO.me){openAccount('name');return}}
   afterLogin()}
 /* crystals granted by the game owner from the Supabase SQL editor (cry_grants table) — claimed once, server marks them used */
-let grantBusy=false;async function claimGrants(){if(!SO.me||grantBusy)return;grantBusy=true;try{const n=+(await rpc('claim_grants'))||0;if(n>0){S.cry+=n;S.econ.granted=(S.econ.granted||0)+n;save();try{refreshMenu()}catch(e){}toast('+'+n.toLocaleString('tr-TR')+' kristal hesabına eklendi','gem');sfx('pow')}}catch(e){}grantBusy=false}
+let grantBusy=false;async function claimGrants(){if(!SO.me||!SO.cloudChecked||grantBusy)return;grantBusy=true;try{const n=+(await rpc('claim_grants'))||0;if(n>0){S.cry+=n;S.econ.granted=(S.econ.granted||0)+n;save();try{refreshMenu()}catch(e){}toast('+'+n.toLocaleString('tr-TR')+' kristal hesabına eklendi','gem');sfx('pow')}}catch(e){}grantBusy=false}
 setInterval(claimGrants,60000);
-async function afterLogin(){RT.connect();claimGrants();presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
+function cloudXp(data){try{const w=JSON.parse(decodeURIComponent(escape(atob(String(data).slice(4)))));return +(JSON.parse(w.d).xp)||0}catch(e){return -1}}
+async function cloudSync(){try{const c=await rpc('load_cloud');
+    if(c&&c.data){const cx=cloudXp(c.data);
+      if(cx>(+S.xp||0)){const r=importSave(c.data);if(!r){try{refreshMenu();lsRefresh()}catch(e){}toast('İlerlemen hesabından yüklendi','check')}}}
+    SO.cloudChecked=true;cloudBackup(true)}catch(e){if(!e.noauth)setTimeout(cloudSync,15000)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){try{save(true)}catch(e){}cloudBackup(true)}});
+window.addEventListener('pagehide',()=>{try{save(true)}catch(e){}});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function afterLogin(){RT.connect();cloudSync().then(claimGrants);presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
   const r=await rpc('my_room').catch(()=>null);if(r)enterRoom(r,true);
   clearInterval(presTimer);presTimer=setInterval(()=>{presenceUpdate();if(Date.now()%30000<1100)rpc('set_presence',{p_status:myStatus()==='dnd'?'online':myStatus()}).catch(()=>{})},1000);
-  try{if(localStorage.getItem('ls_offer_cloud')){localStorage.removeItem('ls_offer_cloud');setTimeout(offerCloudLoad,1200)}}catch(e){}
   (SO.notifs||[]).filter(n=>n.type==='room_invite'&&!n.read).forEach(n=>showInviteBanner(n));
-  cloudBackup();renderSocialLive()}
+  renderSocialLive()}
 async function loadSocial(){try{SO.state=await rpc('social_state');SO.unread=Math.max(SO.unread,SO.state.unread||0)}catch(e){}badgeSocial();renderSocialLive()}
 async function loadNotifs(){try{SO.notifs=(await rpc('my_notifications'))||[];SO.unread=SO.notifs.filter(n=>!n.read).length}catch(e){}badgeSocial()}
 function bestScore(){return Math.max(0,...Object.values(S.modes||{}).map(m=>m.best||0))}
 let lastProfSync='';
 function syncProfile(){if(!SO.me)return;const L=levelInfo(S.xp);const p={avatar:S.sel,frame:S.frame||'f0',level:L.lvl+(L.asc||0),league:'Sıralamasız',best_league:'Sıralamasız',best_score:bestScore(),games:S.st.games||0,wins:S.st.raceWins||0,achievements:Object.keys(S.ach||{}).length};
   const k=JSON.stringify(p);if(k===lastProfSync)return;lastProfSync=k;rpc('update_profile',{p}).then(m=>{if(m)SO.me=m}).catch(()=>{lastProfSync=''})}
-let lastCloud=0;function cloudBackup(force){if(!SO.me||(!force&&Date.now()-lastCloud<120000))return;lastCloud=Date.now();rpc('save_cloud',{p_data:exportSave()}).catch(()=>{lastCloud=0})}
+let lastCloud=0;function cloudBackup(force){if(!SO.me||!SO.cloudChecked||(!force&&Date.now()-lastCloud<120000))return;lastCloud=Date.now();rpc('save_cloud',{p_data:exportSave()}).catch(()=>{lastCloud=0})}
 setInterval(()=>{syncProfile();cloudBackup()},30000);
 /* ---------------- screens (injected) ---------------- */
 const MP_MODES={race:'Klasik Yarış',race_fast:'Hızlı Yarış'};
@@ -4718,7 +4728,7 @@ function openAccount(mode){show('accS');const b=$('accBody');mode=mode||'welcome
     $('wReg').onclick=()=>openAccount('register');$('wLog').onclick=()=>openAccount('login');$('wGuest').onclick=()=>{try{localStorage.setItem('ls_guest','1')}catch(e){}show('menuS')}}
   else if(mode==='register'){b.innerHTML=logo+'<div class="accH">KAYIT OL</div>'+
     '<input class="netIn one" id="rgName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı (3-20 harf/rakam)"><div class="accChk" id="rgChk"></div>'+
-    '<input class="netIn one" id="rgMail" type="email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="rgPass" type="password" placeholder="şifre (en az 6 karakter)"><input class="netIn one" id="rgPass2" type="password" placeholder="şifre (tekrar)">'+
+    '<input class="netIn one" id="rgMail" name="email" type="email" autocomplete="username email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="rgPass" name="password" type="password" autocomplete="new-password" placeholder="şifre (en az 6 karakter)"><input class="netIn one" id="rgPass2" name="password2" type="password" autocomplete="new-password" placeholder="şifre (tekrar)">'+
     '<button class="btn pri" id="rgGo">HESABI OLUŞTUR</button><button class="lnk" id="rgLog">Zaten hesabım var → giriş yap</button><div class="accChk" id="accChk"></div><div class="skNote">E-postan kimseye gösterilmez; sadece giriş ve şifre sıfırlama için kullanılır.</div>';
     let t=null,okName=false;$('rgName').addEventListener('input',()=>{clearTimeout(t);okName=false;const v=$('rgName').value.trim(),ck=$('rgChk');if(!v){ck.textContent='';return}
       if(!/^[A-Za-z0-9]{3,20}$/.test(v)){ck.innerHTML='<span class="bad">3-20 karakter, sadece harf ve rakam</span>';return}ck.textContent='kontrol ediliyor…';
@@ -4732,7 +4742,7 @@ function openAccount(mode){show('accS');const b=$('accBody');mode=mode||'welcome
         if(j&&j.access_token){sbTok(j);try{await rpc('claim_username',{p_name:n})}catch(e){$('rgGo').disabled=false;return accMsg(0,e.message)}SO.me=await rpc('my_profile');try{localStorage.removeItem('ls_guest')}catch(_){}toast('Hoş geldin @'+SO.me.username,'star');show('menuS');afterLogin()}
         else{b.innerHTML=logo+'<div class="accH">E-POSTANI ONAYLA</div><div class="skNote"><b>'+esc(m)+'</b> adresine bir onay bağlantısı gönderdik. Bağlantıya bu cihazda dokun; hesabın açılır ve <b>@'+esc(n)+'</b> adın sana ayrılır.</div><button class="btn" id="cfLog">ONAYLADIM → GİRİŞ YAP</button>';$('cfLog').onclick=()=>openAccount('login')}}
       catch(e){$('rgGo').disabled=false;accMsg(0,authErr(e.message))}}}
-  else if(mode==='login'){b.innerHTML=logo+'<div class="accH">GİRİŞ YAP</div><input class="netIn one" id="lgMail" type="email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="lgPass" type="password" placeholder="şifre">'+
+  else if(mode==='login'){b.innerHTML=logo+'<div class="accH">GİRİŞ YAP</div><input class="netIn one" id="lgMail" name="email" type="email" autocomplete="username email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="şifre">'+
     '<button class="btn pri" id="lgGo">GİRİŞ</button><button class="lnk" id="lgForgot">Şifremi unuttum</button><button class="lnk" id="lgReg">Hesabım yok → kayıt ol</button><div class="accChk" id="accChk"></div>';
     $('lgReg').onclick=()=>openAccount('register');
     $('lgGo').onclick=async()=>{const m=$('lgMail').value.trim(),p=$('lgPass').value;if(!EMAIL_RE.test(m)||!p)return accMsg(0,'E-posta ve şifreni yaz');
