@@ -576,6 +576,8 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 .mpCd.go b{font-size:3.6em;color:#ffd36a;letter-spacing:.12em;text-shadow:0 0 30px #ffb030,0 4px 8px #000}
 .mpCd.wait b{font-size:1.15em;letter-spacing:.2em}.mpCd.wait small{margin-top:.6em;color:#cfc3ff;font-weight:700;letter-spacing:.1em;animation:blink 1.3s ease-in-out infinite}
 @keyframes mpPop{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{opacity:.2;transform:scale(.85)}}
+#menuS .lsBg{display:none}
+#menuS.lsLobby{background:linear-gradient(180deg,rgba(9,6,23,.45),rgba(9,6,23,.08) 35%,rgba(9,6,23,.12) 65%,rgba(9,6,23,.6))}
 </style>
 </head>
 <body>
@@ -3025,7 +3027,7 @@ function update(rdt){
   if(G.state==='dying')soul.alpha=Math.max(.25,soul.alpha-rdt*.7);
   for(const h of G.hist)h.x-=G.speed*dt*G.worldScale;
   if(G.state!=='over'&&!(G.state==='dying'&&G.deadT>.3)){G.hist.unshift({x:soul.x-4,y:soul.y});if(G.hist.length>16)G.hist.pop()}else if(G.hist.length)G.hist.pop();
-  if(G.state==='menu'||G.state==='ready'||G.state==='play')emitTrail(curChar(),dt);
+  if((G.state==='menu'&&curScreen!=='menuS')||G.state==='ready'||G.state==='play')emitTrail(curChar(),dt);
   updParts(dt);
   for(let i=G.pops.length-1;i>=0;i--){const q=G.pops[i];q.t+=rdt;if(q.t>q.life)G.pops.splice(i,1)}
   updateAmbient(dt);updatePet(rdt);
@@ -3680,7 +3682,7 @@ function render(){
   drawParticles(false);
   ctx.globalCompositeOperation='lighter';drawParticles(true);ctx.globalCompositeOperation='source-over';
   if(S.pet&&PET[S.pet]&&G.state!=='over')drawPet(ctx,PET[S.pet],pet.x,pet.y,1,G.t,false);
-  if(G.state!=='over'||soul.alpha>.3){drawTrail(ch);if(G.state!=='over'){const st=soulState();if(G.pw.ghost>0||G.inv>0)st.alpha=(st.alpha==null?1:st.alpha)*(.45+.2*Math.sin(G.t*20));drawSoul(ctx,ch,soul.x,soul.y,1,st);drawShieldBubble()}}
+  if((G.state!=='over'||soul.alpha>.3)&&!(G.state==='menu'&&curScreen==='menuS')){drawTrail(ch);if(G.state!=='over'){const st=soulState();if(G.pw.ghost>0||G.inv>0)st.alpha=(st.alpha==null?1:st.alpha)*(.45+.2*Math.sin(G.t*20));drawSoul(ctx,ch,soul.x,soul.y,1,st);drawShieldBubble()}}
   drawGround(A,1);if(G.tOn)drawGround(B,ease(G.tk));
   if(G.gdir<0&&G.state==='play'){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.6+.2*Math.sin(G.t*6);ctx.drawImage(glow('#c8a0ff'),-20,-14,W+40,28);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.fillStyle='#c8a0ff';for(let x=((-G.dist)%14+14)%14-14;x<W;x+=14){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+7,10);ctx.lineTo(x+14,0);ctx.fill()}}
   ctx.imageSmoothingEnabled=true;const fw=WT[visWorld()];if(QUAL().fog&&S.set.fx)fogBand(fw.fog,.6,GY-90,140,WORLDS[visWorld()].fogA*.55,-1);
