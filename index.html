@@ -4636,7 +4636,10 @@ async function socialBoot(){
     if(un){try{await rpc('claim_username',{p_name:un});SO.me=await rpc('my_profile')}catch(e){}}
     if(!SO.me){openAccount('name');return}}
   afterLogin()}
-async function afterLogin(){RT.connect();presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
+/* crystals granted by the game owner from the Supabase SQL editor (cry_grants table) — claimed once, server marks them used */
+let grantBusy=false;async function claimGrants(){if(!SO.me||grantBusy)return;grantBusy=true;try{const n=+(await rpc('claim_grants'))||0;if(n>0){S.cry+=n;S.econ.granted=(S.econ.granted||0)+n;save();try{refreshMenu()}catch(e){}toast('+'+n.toLocaleString('tr-TR')+' kristal hesabına eklendi','gem');sfx('pow')}}catch(e){}grantBusy=false}
+setInterval(claimGrants,60000);
+async function afterLogin(){RT.connect();claimGrants();presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
   const r=await rpc('my_room').catch(()=>null);if(r)enterRoom(r,true);
   clearInterval(presTimer);presTimer=setInterval(()=>{presenceUpdate();if(Date.now()%30000<1100)rpc('set_presence',{p_status:myStatus()==='dnd'?'online':myStatus()}).catch(()=>{})},1000);
   try{if(localStorage.getItem('ls_offer_cloud')){localStorage.removeItem('ls_offer_cloud');setTimeout(offerCloudLoad,1200)}}catch(e){}
