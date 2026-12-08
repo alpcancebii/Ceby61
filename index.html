@@ -599,6 +599,7 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 #menuS .lsSoul{object-fit:contain}
 #menuS .lsSoulCv{inset:-55%;width:210%;height:210%;filter:drop-shadow(0 0 14px rgba(200,150,255,.9));-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent 98%);mask-image:radial-gradient(closest-side,#000 62%,transparent 98%)}
 #menuS .lsSoulWrap.tap{animation:lsTap2 .5s cubic-bezier(.2,1.6,.4,1)}@keyframes lsTap2{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-56%) scale(1.15,.9)}100%{transform:translate(-50%,-50%) scale(1)}}
+.pushCard{display:flex;align-items:center;gap:10px;margin:6px 0 10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(124,77,255,.28),rgba(60,30,120,.35));border:1px solid rgba(190,150,255,.45);box-shadow:0 0 18px rgba(150,100,255,.25)}.pushCard div{flex:1;display:flex;flex-direction:column;gap:3px}.pushCard b{font-size:13px;letter-spacing:.08em;color:#fff}.pushCard small{font-size:11.5px;color:#cfc3ff;line-height:1.35}
 </style>
 </head>
 <body>
@@ -4576,6 +4577,35 @@ async function sbAuth(){
     if(e.status===400||e.status===401||e.status===403){SO.sess=null;soSave()}else throw e}}
   const e=new Error('NOAUTH');e.noauth=1;throw e}
 async function rpc(fn,args){await sbAuth();try{return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}catch(e){if(e.status===401){SO.sess.expires_at=0;await sbAuth();return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}throw e}}
+/* ---------------- phone notifications (Web Push via the "push" Edge Function) ---------------- */
+const PUSH_FN=()=>SB.url+'/functions/v1/push';
+function pushB64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const r=atob(s),b=new Uint8Array(r.length);for(let i=0;i<r.length;i++)b[i]=r.charCodeAt(i);return b}
+function isIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function isStandalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
+function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+function pushOn(){try{return pushSupported()&&Notification.permission==='granted'&&localStorage.getItem('ls_push')==='1'}catch(e){return false}}
+function pushBanner(){if(pushOn())return '';
+  return '<div class="pushCard"><div><b>🔔 BİLDİRİMLERİ AÇ</b><small>Arkadaşların seni oyuna çağırınca telefonuna bildirim gelsin.</small></div><button class="btn sm pri" id="pbOn">AÇ</button></div>'}
+async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub){const r=await fetch(PUSH_FN(),{headers:{apikey:SB.key}});if(!r.ok)throw new Error('NOFN');const k=(await r.json()).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(k)})}
+  const j=sub.toJSON();await rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:navigator.userAgent.slice(0,200)});try{localStorage.setItem('ls_push','1')}catch(e){}}
+async function pushEnable(){
+  if(!SO.me)return toast('Önce giriş yap','lock');
+  if(isIOS()&&!isStandalone())return openSheet('<div class="shT">🔔 BİLDİRİMLER</div><div class="skNote">iPhone\'da bildirim almak için oyunu ana ekrana eklemen gerekiyor:<br><br>1. Safari\'de alttaki <b>Paylaş</b> düğmesine dokun<br>2. <b>Ana Ekrana Ekle</b>\'yi seç<br>3. Ana ekrandaki LAST SOUL simgesinden oyunu aç<br>4. Arkadaşlar ekranında <b>AÇ</b>\'a dokun</div><button class="btn pri" onclick="closeSheet()">TAMAM</button>');
+  if(!pushSupported())return toast('Bu tarayıcı bildirimleri desteklemiyor','lock');
+  try{const p=await Notification.requestPermission();if(p!=='granted')return toast('Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.','lock');
+    await pushSubscribe();toast('Bildirimler açık 🔔','check');sfx('pow');renderFriends()}
+  catch(e){toast(e.message==='NOFN'?'Bildirim sistemi henüz kurulmadı':'Bildirimler açılamadı','lock')}}
+async function pushRefresh(){try{if(pushSupported()&&Notification.permission==='granted'&&SO.me)await pushSubscribe()}catch(e){}}
+async function pushCall(to,kind,quiet,name){try{await sbAuth();
+    const r=await fetch(PUSH_FN(),{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SO.sess.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,kind})});
+    const j=await r.json().catch(()=>({}));if(quiet)return j;
+    if(!r.ok&&r.status===404)toast('Bildirim sistemi henüz kurulmadı','lock');
+    else if(!j.ok)toast(j.err||'Gönderilemedi','lock');
+    else if(j.sent>0){toast((name||'Arkadaşın')+' oyuna çağrıldı 🔔','check');sfx('click')}
+    else toast((name||'Arkadaşın')+' bildirimleri henüz açmamış','lock');return j}
+  catch(e){if(!quiet)toast('Bildirim gönderilemedi','lock')}}
+
 /* ---------------- Realtime (Phoenix protocol, vsn 1.0.0) ---------------- */
 const RT={ws:null,ref:1,ch:{},open:false,hb:null,hbAt:0,retry:0,
   url(){return SB.url.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(SB.key)+'&vsn=1.0.0'},
@@ -4673,7 +4703,7 @@ async function cloudSync(){try{const c=await rpc('load_cloud');
 document.addEventListener('visibilitychange',()=>{if(document.hidden){try{save(true)}catch(e){}cloudBackup(true)}});
 window.addEventListener('pagehide',()=>{try{save(true)}catch(e){}});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-async function afterLogin(){RT.connect();cloudSync().then(claimGrants);presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
+async function afterLogin(){RT.connect();cloudSync().then(claimGrants);pushRefresh();presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
   const r=await rpc('my_room').catch(()=>null);if(r)enterRoom(r,true);
   clearInterval(presTimer);presTimer=setInterval(()=>{presenceUpdate();if(Date.now()%30000<1100)rpc('set_presence',{p_status:myStatus()==='dnd'?'online':myStatus()}).catch(()=>{})},1000);
   (SO.notifs||[]).filter(n=>n.type==='room_invite'&&!n.read).forEach(n=>showInviteBanner(n));
@@ -4773,7 +4803,8 @@ function renderFriends(){if(curScreen!=='friendsS'||!SO.me)return;renderMe();doc
   const st=SO.state||{friends:[],incoming:[],outgoing:[],blocked:[],recent:[]};const el=$('frList');let h='';const b2=$('bFr2');if(b2){b2.textContent=st.incoming.length||'';b2.style.display=st.incoming.length?'':'none'}
   if(SO.tab==='friends'){const fr=st.friends.map(f=>Object.assign({},f,{status:liveStatus(f)})).sort((a,b)=>(a.status==='offline')-(b.status==='offline')||a.username.localeCompare(b.username));
     const on=fr.filter(f=>f.status!=='offline');h+='<div class="frSec">ÇEVRİM İÇİ · '+on.length+'</div>';
-    h+=fr.map(f=>playerRow(f,(SO.room&&f.status!=='offline'?inviteBtn(f):'')+'<button class="btn sm" data-prof="'+f.id+'">PROFİL</button>')).join('')||'<div class="netWait">Henüz arkadaşın yok. ARA sekmesinden kullanıcı adı ya da Player ID ile bul.</div>'}
+    h=pushBanner()+h;
+    h+=fr.map(f=>playerRow(f,(SO.room&&f.status!=='offline'?inviteBtn(f):'<button class="btn sm gold" data-call="'+f.id+'" data-cn="'+esc(f.username)+'">ÇAĞIR</button>')+'<button class="btn sm" data-prof="'+f.id+'">PROFİL</button>')).join('')||'<div class="netWait">Henüz arkadaşın yok. ARA sekmesinden kullanıcı adı ya da Player ID ile bul.</div>'}
   else if(SO.tab==='req'){h+='<div class="frSec">GELEN İSTEKLER</div>'+(st.incoming.map(r=>playerRow(r.profile,'<button class="btn sm gold" data-acc="'+r.id+'">KABUL</button><button class="btn sm" data-dec="'+r.id+'">RED</button>')).join('')||'<div class="netWait">Gelen istek yok.</div>');
     h+='<div class="frSec">GÖNDERDİKLERİN</div>'+(st.outgoing.map(r=>playerRow(r.profile,'<button class="btn sm" data-can="'+r.id+'">İPTAL</button>')).join('')||'<div class="netWait">Bekleyen istek yok.</div>');
     if(st.blocked.length)h+='<div class="frSec">ENGELLENENLER</div>'+st.blocked.map(p=>playerRow(Object.assign({status:'offline'},p),'<button class="btn sm" data-unb="'+p.id+'">ENGELİ KALDIR</button>')).join('')}
@@ -4791,13 +4822,15 @@ function inviteBtn(f){const st=SO.invited[f.id]&&SO.invited[f.id]>Date.now()?'IN
   if(inRoom)return '<span class="tagc">ODADA</span>';return '<button class="btn sm '+(st?'dis':'pri')+'" data-inv="'+f.id+'">'+(st?'DAVET EDİLDİ':'DAVET ET')+'</button>'}
 function wireFriendList(el){const on=(sel,f)=>el.querySelectorAll(sel).forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();f(b)}));
   on('[data-prof]',b=>viewProfile(b.dataset.prof));
+  on('[data-call]',b=>{b.disabled=true;b.textContent='…';pushCall(b.dataset.call,'come',false,b.dataset.cn).finally(()=>{b.disabled=false;b.textContent='ÇAĞIR'})});
+  on('#pbOn',()=>pushEnable());
   on('[data-add]',async b=>{try{const r=await rpc('send_friend_request',{p_to:b.dataset.add});b.textContent=r==='accepted'?'ARKADAŞ':'İSTEK GİTTİ';b.className='btn sm dis';loadSocial()}catch(e){toast(e.message,'lock')}});
   on('[data-acc]',async b=>{try{await rpc('respond_friend_request',{p_id:+b.dataset.acc,p_accept:true});toast('Artık arkadaşsınız','users');loadSocial()}catch(e){toast(e.message,'lock')}});
   on('[data-dec]',async b=>{await rpc('respond_friend_request',{p_id:+b.dataset.dec,p_accept:false}).catch(()=>{});loadSocial()});
   on('[data-can]',async b=>{await rpc('cancel_friend_request',{p_id:+b.dataset.can}).catch(()=>{});loadSocial()});
   on('[data-unb]',async b=>{await rpc('unblock_user',{p_other:b.dataset.unb}).catch(()=>{});loadSocial()});
   on('[data-inv]',b=>inviteFriend(b.dataset.inv,b))}
-async function inviteFriend(id,btn){if(!SO.room)return;if(SO.invited[id]>Date.now())return;try{await rpc('invite_to_room',{p_room:SO.room.id,p_to:id});SO.invited[id]=Date.now()+60000;sfx('click');if(btn){btn.textContent='DAVET EDİLDİ';btn.className='btn sm dis'}renderLobbyLight()}catch(e){toast(e.message,'lock')}}
+async function inviteFriend(id,btn){if(!SO.room)return;if(SO.invited[id]>Date.now())return;try{await rpc('invite_to_room',{p_room:SO.room.id,p_to:id});pushCall(id,'invite',true);SO.invited[id]=Date.now()+60000;sfx('click');if(btn){btn.textContent='DAVET EDİLDİ';btn.className='btn sm dis'}renderLobbyLight()}catch(e){toast(e.message,'lock')}}
 async function viewProfile(id){let p;try{p=await rpc('get_profile',{p_id:id})}catch(e){return toast(e.message,'lock')}if(!p)return;const me=SO.me&&id===SO.me.id;const s=me?myStatus():(SO.pres[id]||'offline');
   const fr=FRAMES.find(f=>f.id===p.frame);const fc=fr?fr.c[0]:'#a99bd6';
   openSheet('<div class="pvTop"><div class="pvAv" style="--fc:'+fc+'">'+avatarCanvas(p.avatar,86)+'</div><div class="pvN"><b>'+esc(p.username)+'</b>'+(p.country?' <span class="flag">'+esc(flagOf(p.country))+'</span>':'')+'<small>'+dot(s)+ST_N[s]+' · '+esc(p.code)+'</small></div></div>'+
