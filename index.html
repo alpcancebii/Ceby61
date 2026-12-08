@@ -1179,7 +1179,10 @@ const frame=$('frame'),ui=$('ui');
 const probe=document.createElement('div');probe.style.cssText='position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';document.body.appendChild(probe);
 function resize(){
   const vw=window.innerWidth,vh=window.innerHeight;
-  const st=getComputedStyle(probe);const sT=parseFloat(st.paddingTop)||0,sB=parseFloat(st.paddingBottom)||0;
+  const st=getComputedStyle(probe);let sT=parseFloat(st.paddingTop)||0,sB=parseFloat(st.paddingBottom)||0;
+  /* iOS home-screen apps sometimes report the notch / Dynamic Island inset as 0 at launch: use the known minimums */
+  const ios=/iP(hone|od)/.test(navigator.userAgent),standalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  if(ios&&standalone&&Math.max(screen.width,screen.height)>=812&&vh>vw){const isl=Math.max(screen.width,screen.height)>=852;sT=Math.max(sT,isl?59:47);sB=Math.max(sB,34)}
   let w,h;
   if(vh/vw<1.55){h=vh;w=Math.round(vh*9/16);if(w>vw){w=vw;h=Math.round(vw*16/9)}}
   else{w=vw;h=vh;const ratio=h/w;if(ratio>2.25){h=Math.round(w*2.25)}}
@@ -1214,6 +1217,9 @@ function starsList(n,r,cols,maxY){const a=[];for(let i=0;i<n;i++)a.push({x:r()*W
 /* quality presets */
 const QUALITY={low:{dpr:1,parts:160,amb:.4,fog:0,rays:0,trail:.5},med:{dpr:1.5,parts:300,amb:.7,fog:1,rays:0,trail:.8},high:{dpr:2,parts:480,amb:1,fog:1,rays:1,trail:1}};
 function QUAL(){return QUALITY[(S&&S.set&&S.set.q)||'high']||QUALITY.high}
+
+/* re-measure after launch: iOS fills in safe-area values late */
+[250,800,2000].forEach(t=>setTimeout(()=>{try{resize()}catch(e){}},t));window.addEventListener('orientationchange',()=>setTimeout(()=>{try{resize()}catch(e){}},300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{try{resize()}catch(e){}},200)});
 
 /* ---------------- WORLD GENERATORS ---------------- */
 function tomb(g,x,by,w,h,c,rim){R_(g,x,by-h,w,h,c);R_(g,x+1,by-h-1,w-2,1,c);R_(g,x+2,by-h-2,Math.max(1,w-4),1,c);if(rim)R_(g,x+w-1,by-h,1,h,rim)}
