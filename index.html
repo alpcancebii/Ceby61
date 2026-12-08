@@ -578,6 +578,7 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 @keyframes mpPop{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{opacity:.2;transform:scale(.85)}}
 #menuS .lsBg{display:none}
 #menuS.lsLobby{background:linear-gradient(180deg,rgba(9,6,23,.45),rgba(9,6,23,.08) 35%,rgba(9,6,23,.12) 65%,rgba(9,6,23,.6))}
+#menuS .lsPortalBox,#menuS .lsSoulWrap{display:none}
 </style>
 </head>
 <body>
@@ -3013,7 +3014,7 @@ function update(rdt){
   if(G.state==='dying'){G.deadT+=rdt;G.timeScale=Math.min(1,G.timeScale+rdt*.75);dt=rdt*G.timeScale;if(G.deadT>1.35)gameOver()}
   else if(G.state==='play'&&G.timeScale<1){G.timeScale=Math.min(1,G.timeScale+rdt*1.2);dt=rdt*G.timeScale}
   if(G.state==='menu'){G.menuT+=rdt;if(G.menuT>11&&!G.tOn){G.menuT=0;const pool=S.worlds.slice();const cur=pool.indexOf(G.wTo);startTransition(pool[(cur+1)%pool.length],false)}G.speed=lerp(G.speed,34,rdt*2);
-    const ma=curChar().ma;const tx=W*.5+8,ty=GY*.6;soul.x=lerp(soul.x,tx,rdt*3);
+    const ma=curChar().ma;const tx=W*.5+8,ty=(curScreen==='menuS'&&window.LS_SOUL_Y)?window.LS_SOUL_Y*H:GY*.6;soul.x=lerp(soul.x,tx,rdt*3);
     const bob=ma==='hop'?-Math.abs(Math.sin(G.t*2.4))*16:Math.sin(G.t*1.6)*10;soul.y=lerp(soul.y,ty+bob,rdt*6);
     soul.rot=ma==='spin'?Math.sin(G.t*.8)*.5:ma==='sway'?Math.sin(G.t*1.3)*.18:Math.sin(G.t*1.3)*.08;soul.sq=ma==='pulse'?(.5+.5*Math.sin(G.t*3))*.5:soul.sq;soul.vy=Math.cos(G.t*1.6)*16;soul.gdir=1}
   else if(G.state==='ready'){G.speed=lerp(G.speed,diff().speed*.6,rdt*2);soul.x=lerp(soul.x,104,rdt*5);const ty=H*.42+Math.sin(G.t*3)*8;soul.y=lerp(soul.y,ty,rdt*6);soul.vy=Math.cos(G.t*3)*24;soul.rot=lerp(soul.rot,0,rdt*5)}
@@ -3027,7 +3028,7 @@ function update(rdt){
   if(G.state==='dying')soul.alpha=Math.max(.25,soul.alpha-rdt*.7);
   for(const h of G.hist)h.x-=G.speed*dt*G.worldScale;
   if(G.state!=='over'&&!(G.state==='dying'&&G.deadT>.3)){G.hist.unshift({x:soul.x-4,y:soul.y});if(G.hist.length>16)G.hist.pop()}else if(G.hist.length)G.hist.pop();
-  if((G.state==='menu'&&curScreen!=='menuS')||G.state==='ready'||G.state==='play')emitTrail(curChar(),dt);
+  if(G.state==='menu'||G.state==='ready'||G.state==='play')emitTrail(curChar(),dt);
   updParts(dt);
   for(let i=G.pops.length-1;i>=0;i--){const q=G.pops[i];q.t+=rdt;if(q.t>q.life)G.pops.splice(i,1)}
   updateAmbient(dt);updatePet(rdt);
@@ -3682,7 +3683,7 @@ function render(){
   drawParticles(false);
   ctx.globalCompositeOperation='lighter';drawParticles(true);ctx.globalCompositeOperation='source-over';
   if(S.pet&&PET[S.pet]&&G.state!=='over')drawPet(ctx,PET[S.pet],pet.x,pet.y,1,G.t,false);
-  if((G.state!=='over'||soul.alpha>.3)&&!(G.state==='menu'&&curScreen==='menuS')){drawTrail(ch);if(G.state!=='over'){const st=soulState();if(G.pw.ghost>0||G.inv>0)st.alpha=(st.alpha==null?1:st.alpha)*(.45+.2*Math.sin(G.t*20));drawSoul(ctx,ch,soul.x,soul.y,1,st);drawShieldBubble()}}
+  if(G.state!=='over'||soul.alpha>.3){drawTrail(ch);if(G.state!=='over'){const st=soulState();if(G.pw.ghost>0||G.inv>0)st.alpha=(st.alpha==null?1:st.alpha)*(.45+.2*Math.sin(G.t*20));drawSoul(ctx,ch,soul.x,soul.y,1,st);drawShieldBubble()}}
   drawGround(A,1);if(G.tOn)drawGround(B,ease(G.tk));
   if(G.gdir<0&&G.state==='play'){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.6+.2*Math.sin(G.t*6);ctx.drawImage(glow('#c8a0ff'),-20,-14,W+40,28);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.fillStyle='#c8a0ff';for(let x=((-G.dist)%14+14)%14-14;x<W;x+=14){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+7,10);ctx.lineTo(x+14,0);ctx.fill()}}
   ctx.imageSmoothingEnabled=true;const fw=WT[visWorld()];if(QUAL().fog&&S.set.fx)fogBand(fw.fog,.6,GY-90,140,WORLDS[visWorld()].fogA*.55,-1);
@@ -4970,6 +4971,10 @@ function lsFit(){const sc=document.querySelector('#menuS .lsScroll'),st=$('lsSta
   st.style.height='300px';const over=sc.scrollHeight-sc.clientHeight;const h=Math.max(150,Math.min(320,300-over));st.style.height=h+'px'}
 window.addEventListener('resize',()=>setTimeout(lsFit,60));
 const _lsHook=SCREEN_HOOKS.menuS;SCREEN_HOOKS.menuS=()=>{_lsHook();requestAnimationFrame(lsFit)};setTimeout(lsFit,300);
+
+/* live-world lobby: the game's own soul flies in the stage area (old menu feel) */
+function lsSoulY(){const st=$('lsStage');if(!st||curScreen!=='menuS')return;const r=st.getBoundingClientRect(),ch=window.innerHeight||1;if(r.height>0)window.LS_SOUL_Y=(r.top+r.height*.55)/ch}
+setInterval(lsSoulY,500);window.addEventListener('resize',lsSoulY);
 
 /* ================= BOOT ================= */
 function prewarm(){
