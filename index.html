@@ -4684,15 +4684,15 @@ function openAccount(mode){show('accS');const b=$('accBody');mode=mode||'welcome
     '<button class="btn pri" id="wReg">KAYIT OL</button><button class="btn" id="wLog">GİRİŞ YAP</button><button class="lnk" id="wGuest">Hesapsız oyna (online özellikler kapalı)</button><div class="accChk" id="accChk"></div>';
     $('wReg').onclick=()=>openAccount('register');$('wLog').onclick=()=>openAccount('login');$('wGuest').onclick=()=>{try{localStorage.setItem('ls_guest','1')}catch(e){}show('menuS')}}
   else if(mode==='register'){b.innerHTML=logo+'<div class="accH">KAYIT OL</div>'+
-    '<input class="netIn one" id="rgName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı (3-20; harf, rakam, _)"><div class="accChk" id="rgChk"></div>'+
+    '<input class="netIn one" id="rgName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı (3-20 harf/rakam)"><div class="accChk" id="rgChk"></div>'+
     '<input class="netIn one" id="rgMail" type="email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="rgPass" type="password" placeholder="şifre (en az 6 karakter)"><input class="netIn one" id="rgPass2" type="password" placeholder="şifre (tekrar)">'+
     '<button class="btn pri" id="rgGo">HESABI OLUŞTUR</button><button class="lnk" id="rgLog">Zaten hesabım var → giriş yap</button><div class="accChk" id="accChk"></div><div class="skNote">E-postan kimseye gösterilmez; sadece giriş ve şifre sıfırlama için kullanılır.</div>';
     let t=null,okName=false;$('rgName').addEventListener('input',()=>{clearTimeout(t);okName=false;const v=$('rgName').value.trim(),ck=$('rgChk');if(!v){ck.textContent='';return}
-      if(!/^[A-Za-z0-9_]{3,20}$/.test(v)){ck.innerHTML='<span class="bad">3-20 karakter; harf, rakam ve _</span>';return}ck.textContent='kontrol ediliyor…';
+      if(!/^[A-Za-z0-9]{3,20}$/.test(v)){ck.innerHTML='<span class="bad">3-20 karakter, sadece harf ve rakam</span>';return}ck.textContent='kontrol ediliyor…';
       t=setTimeout(async()=>{try{const r=await sbFetch('/rest/v1/rpc/username_available',{method:'POST',body:{p_name:v},noAuth:1});if($('rgName').value.trim()!==v)return;okName=r.ok;ck.innerHTML=r.ok?'<span class="ok">✓ uygun</span>':'<span class="bad">'+esc(r.reason)+'</span>'}catch(e){ck.innerHTML='<span class="bad">'+esc(e.message)+'</span>'}},350)});
     $('rgLog').onclick=()=>openAccount('login');
     $('rgGo').onclick=async()=>{const n=$('rgName').value.trim(),m=$('rgMail').value.trim(),p=$('rgPass').value,p2=$('rgPass2').value;
-      if(!/^[A-Za-z0-9_]{3,20}$/.test(n))return accMsg(0,'Geçerli bir kullanıcı adı yaz');if(!EMAIL_RE.test(m))return accMsg(0,'Geçerli bir e-posta yaz');if(p.length<6)return accMsg(0,'Şifre en az 6 karakter olmalı');if(p!==p2)return accMsg(0,'Şifreler aynı değil');
+      if(!/^[A-Za-z0-9]{3,20}$/.test(n))return accMsg(0,'Geçerli bir kullanıcı adı yaz');if(!EMAIL_RE.test(m))return accMsg(0,'Geçerli bir e-posta yaz');if(p.length<6)return accMsg(0,'Şifre en az 6 karakter olmalı');if(p!==p2)return accMsg(0,'Şifreler aynı değil');
       try{const r=await sbFetch('/rest/v1/rpc/username_available',{method:'POST',body:{p_name:n},noAuth:1});if(!r.ok)return accMsg(0,r.reason)}catch(e){return accMsg(0,e.message)}
       $('rgGo').disabled=true;
       try{const j=await sbFetch('/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:{email:m,password:p,data:{username:n}},noAuth:1});

@@ -25,7 +25,7 @@ create table if not exists public.player_profiles(
   notif_prefs jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint username_format check (username ~ '^[A-Za-z0-9_]{3,20}$'));
+  constraint username_format check (username ~ '^[A-Za-z0-9]{3,20}$'));
 create unique index if not exists player_username_lower on public.player_profiles(lower(username));
 create table if not exists public.friend_requests(
   id bigserial primary key,
@@ -171,7 +171,7 @@ $$ select case when p.status_hidden then 'offline' when pr.last_seen is null or 
 -- ---------- account / username ----------
 create or replace function public.username_available(p_name text) returns jsonb language plpgsql stable security definer set search_path=public as
 $$ begin
-  if p_name !~ '^[A-Za-z0-9_]{3,20}$' then return jsonb_build_object('ok',false,'reason','3-20 karakter; harf, rakam ve _'); end if;
+  if p_name !~ '^[A-Za-z0-9]{3,20}$' then return jsonb_build_object('ok',false,'reason','3-20 karakter, sadece harf ve rakam'); end if;
   if public._bad_name(p_name) then return jsonb_build_object('ok',false,'reason','Bu kullanıcı adı uygun değil'); end if;
   if exists(select 1 from player_profiles where lower(username)=lower(p_name) and id<>coalesce(auth.uid(),'00000000-0000-0000-0000-000000000000')) then return jsonb_build_object('ok',false,'reason','Bu kullanıcı adı alınmış'); end if;
   return jsonb_build_object('ok',true); end $$;
@@ -443,3 +443,6 @@ revoke execute on all functions in schema public from anon, public;
 grant execute on all functions in schema public to authenticated;
 -- usernames can be checked before an account exists (sign-up form)
 grant execute on function public.username_available(text) to anon;
+-- username rule: letters and digits only (3-20)
+alter table public.player_profiles drop constraint if exists username_format;
+alter table public.player_profiles add constraint username_format check (username ~ '^[A-Za-z0-9]{3,20}$') not valid;
