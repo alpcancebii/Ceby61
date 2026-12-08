@@ -441,3 +441,5 @@ revoke all on all tables in schema public from anon, authenticated;
 grant select on all tables in schema public to authenticated;
 revoke execute on all functions in schema public from anon, public;
 grant execute on all functions in schema public to authenticated;
+-- usernames can be checked before an account exists (sign-up form)
+grant execute on function public.username_available(text) to anon;

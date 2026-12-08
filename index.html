@@ -4541,7 +4541,7 @@ function sbTok(j){SO.sess={access_token:j.access_token,refresh_token:j.refresh_t
 async function sbAuth(){
   if(SO.sess&&SO.sess.expires_at>Date.now()/1000+60)return true;
   if(SO.sess&&SO.sess.refresh_token){try{sbTok(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:SO.sess.refresh_token},noAuth:1}));return true}catch(e){if(e.status&&e.status<500){SO.sess=null;soSave()}else throw e}}
-  sbTok(await sbFetch('/auth/v1/signup',{method:'POST',body:{data:{}},noAuth:1}));return true}
+  const e=new Error('NOAUTH');e.noauth=1;throw e}
 async function rpc(fn,args){await sbAuth();try{return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}catch(e){if(e.status===401){SO.sess.expires_at=0;await sbAuth();return await sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}})}throw e}}
 /* ---------------- Realtime (Phoenix protocol, vsn 1.0.0) ---------------- */
 const RT={ws:null,ref:1,ch:{},open:false,hb:null,hbAt:0,retry:0,
@@ -4616,10 +4616,18 @@ async function acceptInvite(n){const p=n.payload;try{const room=await rpc('respo
 /* ---------------- boot / account ---------------- */
 async function socialBoot(){
   if(location.hash.includes('access_token=')){const h=new URLSearchParams(location.hash.slice(1));const ty=h.get('type');sbTok({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600});history.replaceState(null,'',location.pathname);
-    if(ty==='magiclink'||ty==='recovery'){try{localStorage.setItem('ls_offer_cloud','1')}catch(_){}}if(ty==='email_change'||ty==='signup')setTimeout(()=>toast('E-postan onaylandı, hesabın korunuyor','check'),1500)}
+    if(ty==='recovery')SO.recovery=true;if(ty==='signup'||ty==='email')setTimeout(()=>toast('E-postan onaylandı, hoş geldin!','check'),1500)}
   else if(location.hash.includes('error_description=')){const h=new URLSearchParams(location.hash.slice(1));setTimeout(()=>toast(h.get('error_description')||'Bağlantı geçersiz','lock'),1500);history.replaceState(null,'',location.pathname)}
-  try{await sbAuth();SO.online=true;SO.me=await rpc('my_profile');SO.err=''}catch(e){SO.online=false;SO.err=e.message||'Sunucuya ulaşılamadı';return}
-  if(!SO.me){openAccount();return}
+  try{await sbAuth()}catch(e){
+    if(e.noauth){try{await sbFetch('/auth/v1/settings',{noAuth:1});SO.online=true}catch(_){SO.online=false;SO.err='Sunucuya ulaşılamadı'}if(SO.online&&!localStorage.getItem('ls_guest'))openAccount('welcome');return}
+    SO.online=false;SO.err=e.message||'Sunucuya ulaşılamadı';return}
+  SO.online=true;SO.err='';
+  if(SO.recovery){SO.recovery=false;openAccount('newpass');return}
+  try{SO.me=await rpc('my_profile')}catch(e){SO.err=e.message;return}
+  if(!SO.me){try{const u=await sbFetch('/auth/v1/user');if(u&&u.id)SO.sess.user=u}catch(e){if(e.status&&e.status<500){SO.sess=null;soSave();openAccount('welcome');return}}
+    const un=SO.sess.user&&SO.sess.user.user_metadata&&SO.sess.user.user_metadata.username;
+    if(un){try{await rpc('claim_username',{p_name:un});SO.me=await rpc('my_profile')}catch(e){}}
+    if(!SO.me){openAccount('name');return}}
   afterLogin()}
 async function afterLogin(){RT.connect();presenceSub();userSub();await Promise.all([loadSocial(),loadNotifs()]);syncProfile();
   const r=await rpc('my_room').catch(()=>null);if(r)enterRoom(r,true);
@@ -4658,7 +4666,7 @@ document.querySelectorAll('#frTabs button').forEach(b=>b.addEventListener('click
 $('lbBack').addEventListener('click',()=>show('menuS'));
 $('sheetS').addEventListener('click',e=>{if(e.target.id==='sheetS')closeSheet()});
 window.SCREEN_HOOKS={friendsS:()=>{if(!needMe())return;loadSocial();renderFriends()},notifS:()=>renderNotifs(),roomNewS:()=>renderRoomNew(),lobbyS:()=>renderLobby(),accS:()=>{}};
-function needMe(){if(SO.me)return true;if(!SO.online){toast('Sunucuya ulaşılamadı: '+(SO.err||''),'lock');socialBoot();return false}openAccount();return false}
+function needMe(){if(SO.me)return true;if(!SO.online){toast('Sunucuya ulaşılamadı: '+(SO.err||''),'lock');socialBoot();return false}openAccount(SO.sess?'name':'welcome');return false}
 function closeSheet(){$('sheetS').classList.remove('on')}
 function openSheet(html){$('sheetBody').innerHTML=html;$('sheetS').classList.add('on')}
 function avatarCanvas(ch,size){return '<canvas class="av" data-av="'+esc(ch||'lost')+'" width="'+size*2+'" height="'+size*2+'" style="width:'+size+'px;height:'+size+'px"></canvas>'}
@@ -4667,31 +4675,54 @@ function dot(s){return '<i class="sdot" style="background:'+ST_C[s]+';box-shadow
 function playerRow(p,right){const s=p.status||statusOf(p.id);return '<div class="frRow" data-pid="'+p.id+'">'+avatarCanvas(p.avatar,40)+'<div class="frT"><b>'+esc(p.username)+'</b><small>'+dot(s)+ST_N[s]+' · Sv '+p.level+' · '+esc(p.league)+'</small></div>'+(right||'')+'</div>'}
 function liveStatus(f){const s=SO.pres[f.id];if(s)return s;return 'offline'}
 /* account (mandatory username) */
-function openAccount(mode){show('accS');const b=$('accBody');mode=mode||'name';
-  if(mode==='name'){b.innerHTML='<div class="accLogo">LAST SOUL</div><div class="accH">KULLANICI ADINI SEÇ</div><div class="skNote">Arkadaşların seni bu adla bulacak. 3-20 karakter; harf, rakam ve _ kullanabilirsin. İlerlemen kaybolmaz.</div>'+
-    '<input class="netIn one" id="accName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı"><div class="accChk" id="accChk"></div><button class="btn pri" id="accGo">DEVAM</button>'+
-    '<button class="lnk" id="accLogin">Zaten hesabım var (başka cihaz) → giriş yap</button>'+(SO.online?'':'<div class="netWarn">Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.</div><button class="btn sm" id="accOff">ÇEVRİM DIŞI OYNA</button>');
-    let t=null;$('accName').addEventListener('input',()=>{clearTimeout(t);const v=$('accName').value.trim();const ck=$('accChk');if(!v){ck.textContent='';return}
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function accMsg(ok,t){$('accChk').innerHTML='<span class="'+(ok?'ok':'bad')+'">'+esc(t)+'</span>'}
+function authErr(m){m=String(m||'');if(/Invalid login credentials/i.test(m))return 'E-posta ya da şifre yanlış';if(/Email not confirmed/i.test(m))return 'Önce e-postana gelen onay bağlantısına dokun';
+  if(/already registered|already been registered|exists/i.test(m))return 'Bu e-postayla zaten bir hesap var. Giriş yap.';if(/Password should be/i.test(m))return 'Şifre en az 6 karakter olmalı';if(/rate limit|too many/i.test(m))return 'Çok fazla deneme, biraz bekle';return m}
+function openAccount(mode){show('accS');const b=$('accBody');mode=mode||'welcome';const logo='<div class="accLogo">LAST SOUL</div>';
+  if(mode==='welcome'){b.innerHTML=logo+'<div class="accH">HOŞ GELDİN, RUH</div><div class="skNote">Arkadaş eklemek, oda kurmak ve birlikte oynamak için bir hesap aç. İlerlemen bu cihazda korunur ve hesabına yedeklenir.</div>'+
+    '<button class="btn pri" id="wReg">KAYIT OL</button><button class="btn" id="wLog">GİRİŞ YAP</button><button class="lnk" id="wGuest">Hesapsız oyna (online özellikler kapalı)</button><div class="accChk" id="accChk"></div>';
+    $('wReg').onclick=()=>openAccount('register');$('wLog').onclick=()=>openAccount('login');$('wGuest').onclick=()=>{try{localStorage.setItem('ls_guest','1')}catch(e){}show('menuS')}}
+  else if(mode==='register'){b.innerHTML=logo+'<div class="accH">KAYIT OL</div>'+
+    '<input class="netIn one" id="rgName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı (3-20; harf, rakam, _)"><div class="accChk" id="rgChk"></div>'+
+    '<input class="netIn one" id="rgMail" type="email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="rgPass" type="password" placeholder="şifre (en az 6 karakter)"><input class="netIn one" id="rgPass2" type="password" placeholder="şifre (tekrar)">'+
+    '<button class="btn pri" id="rgGo">HESABI OLUŞTUR</button><button class="lnk" id="rgLog">Zaten hesabım var → giriş yap</button><div class="accChk" id="accChk"></div><div class="skNote">E-postan kimseye gösterilmez; sadece giriş ve şifre sıfırlama için kullanılır.</div>';
+    let t=null,okName=false;$('rgName').addEventListener('input',()=>{clearTimeout(t);okName=false;const v=$('rgName').value.trim(),ck=$('rgChk');if(!v){ck.textContent='';return}
       if(!/^[A-Za-z0-9_]{3,20}$/.test(v)){ck.innerHTML='<span class="bad">3-20 karakter; harf, rakam ve _</span>';return}ck.textContent='kontrol ediliyor…';
-      t=setTimeout(async()=>{try{const r=await rpc('username_available',{p_name:v});if($('accName').value.trim()!==v)return;ck.innerHTML=r.ok?'<span class="ok">✓ uygun</span>':'<span class="bad">'+esc(r.reason)+'</span>'}catch(e){ck.innerHTML='<span class="bad">'+esc(e.message)+'</span>'}},350)});
-    $('accGo').onclick=async()=>{const v=$('accName').value.trim();try{SO.me=await rpc('claim_username',{p_name:v});SO.me=await rpc('my_profile');toast('Hoş geldin @'+SO.me.username,'star');show('menuS');afterLogin()}catch(e){$('accChk').innerHTML='<span class="bad">'+esc(e.message)+'</span>'}};
-    $('accLogin').onclick=()=>openAccount('login');const off=$('accOff');if(off)off.onclick=()=>show('menuS');}
-  else if(mode==='login'){b.innerHTML='<div class="accH">GİRİŞ YAP</div><div class="skNote">Hesabını korumaya aldığın e-postayı yaz. Sana bir giriş bağlantısı göndereceğiz; bağlantıyı <b>bu cihazda</b> aç. Şifre gerekmez; telefonunu kaybettiysen de bu yolla hesabını kurtarırsın.</div><input class="netIn one" id="lgMail" type="email" placeholder="e-posta"><button class="btn pri" id="lgGo">GİRİŞ BAĞLANTISI GÖNDER</button><button class="lnk" id="lgBack">Geri</button><div class="accChk" id="accChk"></div>';
-    $('lgGo').onclick=async()=>{const m=$('lgMail').value.trim();if(!/^\S+@\S+\.\S+$/.test(m))return $('accChk').innerHTML='<span class="bad">Geçerli bir e-posta yaz</span>';try{await sbFetch('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:{email:m,create_user:false},noAuth:1});$('accChk').innerHTML='<span class="ok">Bağlantı gönderildi. E-postanı bu cihazda aç ve bağlantıya dokun.</span>'}catch(e){$('accChk').innerHTML='<span class="bad">'+esc(/not found|Signups not allowed/i.test(e.message)?'Bu e-postayla korunmuş bir hesap yok':e.message)+'</span>'}};
-    $('lgBack').onclick=()=>SO.me?show('friendsS'):openAccount()}
-  else if(mode==='secure'){b.innerHTML='<div class="accH">HESABINI KORU</div><div class="skNote">E-postanı ekle; telefonunu değiştirsen ya da oyunu silsen bile hesabına, arkadaşlarına ve buluttaki ilerlemene e-postana gelen bağlantıyla dönersin. E-postan kimseye gösterilmez.</div>'+(SO.sess&&SO.sess.user&&SO.sess.user.email?'<div class="netOk">Korunuyor: '+esc(SO.sess.user.email)+'</div>':'')+'<input class="netIn one" id="scMail" type="email" placeholder="e-posta"><button class="btn pri" id="scGo">ONAY BAĞLANTISI GÖNDER</button><button class="lnk" id="scBack">Geri</button><div class="accChk" id="accChk"></div>';
-    $('scGo').onclick=async()=>{const m=$('scMail').value.trim();if(!/^\S+@\S+\.\S+$/.test(m))return $('accChk').innerHTML='<span class="bad">Geçerli bir e-posta yaz</span>';try{await sbAuth();await sbFetch('/auth/v1/user?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'PUT',body:{email:m}});cloudBackup(true);$('accChk').innerHTML='<span class="ok">Onay e-postası gönderildi. Bağlantıya dokununca hesabın korunur.</span>'}catch(e){$('accChk').innerHTML='<span class="bad">'+esc(e.message)+'</span>'}};$('scBack').onclick=()=>show('friendsS')}
+      t=setTimeout(async()=>{try{const r=await sbFetch('/rest/v1/rpc/username_available',{method:'POST',body:{p_name:v},noAuth:1});if($('rgName').value.trim()!==v)return;okName=r.ok;ck.innerHTML=r.ok?'<span class="ok">✓ uygun</span>':'<span class="bad">'+esc(r.reason)+'</span>'}catch(e){ck.innerHTML='<span class="bad">'+esc(e.message)+'</span>'}},350)});
+    $('rgLog').onclick=()=>openAccount('login');
+    $('rgGo').onclick=async()=>{const n=$('rgName').value.trim(),m=$('rgMail').value.trim(),p=$('rgPass').value,p2=$('rgPass2').value;
+      if(!/^[A-Za-z0-9_]{3,20}$/.test(n))return accMsg(0,'Geçerli bir kullanıcı adı yaz');if(!EMAIL_RE.test(m))return accMsg(0,'Geçerli bir e-posta yaz');if(p.length<6)return accMsg(0,'Şifre en az 6 karakter olmalı');if(p!==p2)return accMsg(0,'Şifreler aynı değil');
+      try{const r=await sbFetch('/rest/v1/rpc/username_available',{method:'POST',body:{p_name:n},noAuth:1});if(!r.ok)return accMsg(0,r.reason)}catch(e){return accMsg(0,e.message)}
+      $('rgGo').disabled=true;
+      try{const j=await sbFetch('/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:{email:m,password:p,data:{username:n}},noAuth:1});
+        if(j&&j.access_token){sbTok(j);try{await rpc('claim_username',{p_name:n})}catch(e){$('rgGo').disabled=false;return accMsg(0,e.message)}SO.me=await rpc('my_profile');try{localStorage.removeItem('ls_guest')}catch(_){}toast('Hoş geldin @'+SO.me.username,'star');show('menuS');afterLogin()}
+        else{b.innerHTML=logo+'<div class="accH">E-POSTANI ONAYLA</div><div class="skNote"><b>'+esc(m)+'</b> adresine bir onay bağlantısı gönderdik. Bağlantıya bu cihazda dokun; hesabın açılır ve <b>@'+esc(n)+'</b> adın sana ayrılır.</div><button class="btn" id="cfLog">ONAYLADIM → GİRİŞ YAP</button>';$('cfLog').onclick=()=>openAccount('login')}}
+      catch(e){$('rgGo').disabled=false;accMsg(0,authErr(e.message))}}}
+  else if(mode==='login'){b.innerHTML=logo+'<div class="accH">GİRİŞ YAP</div><input class="netIn one" id="lgMail" type="email" autocapitalize="off" placeholder="e-posta"><input class="netIn one" id="lgPass" type="password" placeholder="şifre">'+
+    '<button class="btn pri" id="lgGo">GİRİŞ</button><button class="lnk" id="lgForgot">Şifremi unuttum</button><button class="lnk" id="lgReg">Hesabım yok → kayıt ol</button><div class="accChk" id="accChk"></div>';
+    $('lgReg').onclick=()=>openAccount('register');
+    $('lgGo').onclick=async()=>{const m=$('lgMail').value.trim(),p=$('lgPass').value;if(!EMAIL_RE.test(m)||!p)return accMsg(0,'E-posta ve şifreni yaz');
+      try{sbTok(await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email:m,password:p},noAuth:1}));try{localStorage.removeItem('ls_guest');localStorage.setItem('ls_offer_cloud','1')}catch(_){}accMsg(1,'Giriş yapıldı');setTimeout(()=>location.reload(),500)}
+      catch(e){accMsg(0,authErr(e.message))}};
+    $('lgForgot').onclick=async()=>{const m=$('lgMail').value.trim();if(!EMAIL_RE.test(m))return accMsg(0,'Önce e-postanı yaz');try{await sbFetch('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:{email:m},noAuth:1});accMsg(1,'Şifre sıfırlama bağlantısı e-postana gönderildi. Bağlantıya bu cihazda dokun.')}catch(e){accMsg(0,authErr(e.message))}}}
+  else if(mode==='newpass'){b.innerHTML=logo+'<div class="accH">YENİ ŞİFRE</div><input class="netIn one" id="npPass" type="password" placeholder="yeni şifre (en az 6)"><input class="netIn one" id="npPass2" type="password" placeholder="yeni şifre (tekrar)"><button class="btn pri" id="npGo">KAYDET</button><div class="accChk" id="accChk"></div>';
+    $('npGo').onclick=async()=>{const p=$('npPass').value;if(p.length<6)return accMsg(0,'Şifre en az 6 karakter olmalı');if(p!==$('npPass2').value)return accMsg(0,'Şifreler aynı değil');
+      try{await sbFetch('/auth/v1/user',{method:'PUT',body:{password:p}});toast('Şifren güncellendi','check');try{localStorage.setItem('ls_offer_cloud','1')}catch(_){}setTimeout(()=>location.reload(),600)}catch(e){accMsg(0,authErr(e.message))}}}
+  else if(mode==='name'){b.innerHTML=logo+'<div class="accH">KULLANICI ADINI SEÇ</div><div class="skNote">Arkadaşların seni bu adla bulacak.</div><input class="netIn one" id="accName" maxlength="20" autocapitalize="off" autocorrect="off" placeholder="kullanıcı adı"><div class="accChk" id="accChk"></div><button class="btn pri" id="accGo">DEVAM</button><button class="lnk" id="accOut">Çıkış yap</button>';
+    $('accGo').onclick=async()=>{const v=$('accName').value.trim();try{await rpc('claim_username',{p_name:v});SO.me=await rpc('my_profile');toast('Hoş geldin @'+SO.me.username,'star');show('menuS');afterLogin()}catch(e){accMsg(0,e.message)}};$('accOut').onclick=logout}
 }
+async function logout(){try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}SO.sess=null;soSave();try{localStorage.removeItem('ls_guest')}catch(_){}location.reload()}
 async function offerCloudLoad(){try{const c=await rpc('load_cloud');if(!c||!c.data)return;openSheet('<div class="shT">BULUTTAKİ İLERLEME</div><div class="skNote">Bu hesaba ait '+new Date(c.updated_at).toLocaleString('tr-TR')+' tarihli bir yedek bulundu. Yüklersen bu cihazdaki ilerlemenin yerine geçer.</div><button class="btn pri" id="clLoad">YÜKLE</button><button class="btn sm" id="clNo">BU CİHAZDAKİNİ KORU</button>');
   $('clLoad').onclick=()=>{const r=importSave(c.data);closeSheet();toast(r===false?'Yedek okunamadı':'İlerleme yüklendi','check');setTimeout(()=>location.reload(),900)};$('clNo').onclick=()=>{closeSheet();cloudBackup(true)}}catch(e){}}
 /* friends screen */
 function renderMe(){const m=SO.me;if(!m)return;const s=m.status_hidden?'offline':myStatus();
   $('frMe').innerHTML=avatarCanvas(S.sel,46)+'<div class="frT"><b>@'+esc(m.username)+'</b><small>'+dot(s)+(m.status_hidden?'Gizli (çevrim dışı görünüyorsun)':ST_N[s])+' · ID: <span class="sel">'+esc(m.code)+'</span></small></div><button class="btn sm" id="frMeMenu">⋯</button>';
-  $('frMeMenu').onclick=()=>openSheet('<div class="shT">HESAP</div><button class="btn" id="mmProf">PROFİLİM</button><button class="btn" id="mmHide">'+(m.status_hidden?'ÇEVRİM İÇİ GÖRÜN':'ÇEVRİM DIŞI GÖRÜN')+'</button><button class="btn" id="mmDnd">'+(m.dnd?'RAHATSIZ ETME: KAPAT':'RAHATSIZ ETME: AÇ')+'</button><button class="btn" id="mmName">KULLANICI ADINI DEĞİŞTİR</button><button class="btn" id="mmSec">HESABINI KORU (E-POSTA)</button><button class="btn" id="mmLogin">BAŞKA CİHAZDAKİ HESABIMLA GİR</button><button class="btn" id="mmCloud">BULUTA YEDEKLE</button><div class="skNote">İlerlemen her birkaç dakikada bir hesabına otomatik yedeklenir.</div>');
+  $('frMeMenu').onclick=()=>openSheet('<div class="shT">HESAP</div><button class="btn" id="mmProf">PROFİLİM</button><button class="btn" id="mmHide">'+(m.status_hidden?'ÇEVRİM İÇİ GÖRÜN':'ÇEVRİM DIŞI GÖRÜN')+'</button><button class="btn" id="mmDnd">'+(m.dnd?'RAHATSIZ ETME: KAPAT':'RAHATSIZ ETME: AÇ')+'</button><button class="btn" id="mmName">KULLANICI ADINI DEĞİŞTİR</button><button class="btn" id="mmPw">ŞİFREYİ DEĞİŞTİR</button><button class="btn danger" id="mmOut">ÇIKIŞ YAP</button><button class="btn" id="mmCloud">BULUTA YEDEKLE</button><div class="skNote">İlerlemen her birkaç dakikada bir hesabına otomatik yedeklenir.</div>');
   setTimeout(()=>{const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
     on('mmProf',()=>{closeSheet();viewProfile(m.id)});on('mmHide',async()=>{SO.me=await rpc('update_profile',{p:{status_hidden:!m.status_hidden}});presenceUpdate(true);closeSheet();renderFriends()});
     on('mmDnd',async()=>{SO.me=await rpc('update_profile',{p:{dnd:!m.dnd}});presenceUpdate(true);closeSheet();renderFriends()});
-    on('mmName',()=>{closeSheet();openRename()});on('mmSec',()=>{closeSheet();openAccount('secure')});on('mmLogin',()=>{closeSheet();openAccount('login')});
+    on('mmName',()=>{closeSheet();openRename()});on('mmPw',()=>{closeSheet();openAccount('newpass')});on('mmOut',()=>{closeSheet();logout()});
     on('mmCloud',()=>{cloudBackup(true);toast('Yedeklendi','check');closeSheet()})},0)}
 function openRename(){openSheet('<div class="shT">KULLANICI ADI</div><div class="skNote">Arkadaşların ve ilerlemen korunur; Player ID değişmez.</div><input class="netIn one" id="rnName" maxlength="20" value="'+esc(SO.me.username)+'"><div class="accChk" id="rnChk"></div><button class="btn pri" id="rnGo">KAYDET</button>');
   $('rnGo').onclick=async()=>{try{await rpc('claim_username',{p_name:$('rnName').value.trim()});SO.me=await rpc('my_profile');closeSheet();toast('Kullanıcı adın güncellendi','check');renderFriends()}catch(e){$('rnChk').innerHTML='<span class="bad">'+esc(e.message)+'</span>'}}}
