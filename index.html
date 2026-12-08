@@ -567,6 +567,15 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 #menuS:not(.on) .lsBg *,#menuS:not(.on) .lsStage *,#menuS:not(.on) .playbtn{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){#menuS *{animation:none!important;transition:none!important}}
 #menuS{isolation:isolate}
+
+#readyS.mpWait .hand,#readyS.mpWait .readyTxt,#readyS.mpWait .readySub{display:none}
+.mpCd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:40;opacity:0;transition:opacity .2s}
+.mpCd.on{opacity:1}
+.mpCd b{font-family:Cinzel,serif;font-weight:900;color:#fff;text-shadow:0 0 24px rgba(150,120,255,.95),0 0 60px rgba(120,200,255,.7),0 4px 8px #000}
+.mpCd.num b{font-size:7.5em;animation:mpPop 1.1s ease-out}
+.mpCd.go b{font-size:3.6em;color:#ffd36a;letter-spacing:.12em;text-shadow:0 0 30px #ffb030,0 4px 8px #000}
+.mpCd.wait b{font-size:1.15em;letter-spacing:.2em}.mpCd.wait small{margin-top:.6em;color:#cfc3ff;font-weight:700;letter-spacing:.1em;animation:blink 1.3s ease-in-out infinite}
+@keyframes mpPop{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{opacity:.2;transform:scale(.85)}}
 </style>
 </head>
 <body>
@@ -2850,7 +2859,7 @@ const MODES={
  ghost:{n:'GHOST RACE',tr:'Hayalet Yarışı',d:'En iyi koşunun hayaletine karşı aynı parkurda yarış.',ic:'ghost',c:'#dfe6ff',seeded:1,bosses:0,mul:1.1},
  nightmare:{n:'NIGHTMARE',tr:'Kâbus',d:'Beklenmedik dünya değişimleri, her engel hareketli, yüksek zorluk.',ic:'skull',c:'#ff4a8a',speed:1.15,gap:-14,allMove:1,chaos:1,mul:1.6},
  custom:{n:'ÖZEL PARKUR',tr:'Özel Parkur',d:'Editörde yapılan parkur.',ic:'edit',c:'#7dff9a',bosses:0,mul:.2,custom:1},
- race:{n:'ONLINE YARIŞ',tr:'Arkadaşla Yarış',d:'Aynı parkurda gerçek zamanlı yarış.',ic:'bolt',c:'#ffd36a',seeded:1,bosses:0,mul:1,race:1},
+ race:{n:'ONLINE YARIŞ',tr:'Arkadaşla Yarış',d:'Aynı parkurda gerçek zamanlı yarış.',ic:'bolt',c:'#ffd36a',seeded:1,mul:1,race:1},
  arena:{n:'BOSS ARENASI',tr:'Boss Arenası',d:'Yendiğin bossları seçtiğin zorlukta tekrar dene.',ic:'skull',c:'#ff7ab8',mul:.5,arena:1},
  adventure:{n:'ADVENTURE',tr:'Macera',d:'Hikâyeli bölümler. Her bölümün görevleri ve final boss’u var.',ic:'scroll',c:'#ffb36a',adv:1,mul:1.2}
 };
@@ -2959,7 +2968,7 @@ function resetRun(){
   G.speed=diff().speed;
 }
 function rndInt(a,b){return a+Math.floor(Math.random()*(b-a+1))}
-function toReady(){resetRun();G.state='ready';show('readyS');showHud(true);G.inputLock=.15;fadeFromBlack();updateReadyText()}
+function toReady(){resetRun();$('readyS').classList.remove('mpWait');G.state='ready';show('readyS');showHud(true);G.inputLock=.15;fadeFromBlack();updateReadyText()}
 function startPlay(){G.state='play';hideScreen('readyS');sfx('start');spawnPillar(W+40);flap();if(ST.startPow){const pool=['shield','freeze','magnet','ghost','double'].filter(k=>!(k==='shield'&&(G.shield||M().deathless)));setTimeout(()=>{if(G.state==='play')activatePow(pool[Math.floor(Math.random()*pool.length)])},600)}}
 function flap(){if(soul.dead)return;G.lastInputT=G.runTime;soul.vy=FLAP*ST.flapMul*G.gdir;soul.sq=1;soul.flapT=0;sfx('flap');
   if(G.ghostRec&&G.state==='play')G.ghostFlaps=(G.ghostFlaps||0)+1;
@@ -3584,7 +3593,7 @@ function loop(now){
 function onPress(){
   audioInit();
   if(G.inputLock>0)return;
-  if(G.state==='ready'){startPlay();return}
+  if(G.state==='ready'){if(G.mp&&typeof MP!=='undefined'&&MP.active)return;startPlay();return}
   if(G.state==='play'){flap();return}
 }
 cvs.addEventListener('pointerdown',e=>{e.preventDefault();onPress()},{passive:false});
@@ -4798,7 +4807,7 @@ function enterRoom(r,silent){if(!r)return;const changed=!SO.room||SO.room.id!==r
     clearInterval(roomHB);roomHB=setInterval(async()=>{if(!SO.room)return;try{const nr=await rpc('room_heartbeat',{p_room:SO.room.id});if(!nr){leaveRoomLocal();toast('Odadan ayrıldın','lock');return}applyRoom(nr)}catch(e){}RT.bcast('ls-room-'+SO.room.id,'q',{u:SO.me.id,r:SO.rtt})},8000);loadChat()}
   presenceUpdate(true);applyRoom(r);if(!silent||curScreen==='lobbyS')show('lobbyS')}
 function onRoomEvent(ev,d){if(ev==='db'&&d){if(d.table==='chat_messages')loadChat();else refreshRoom()}
-  else if(ev==='broadcast'&&d){const p=d.payload||{};if(d.event==='pos')mpOnPos(p);else if(d.event==='emote')showEmote(p);else if(d.event==='q'){SO.q=SO.q||{};SO.q[p.u]=p.r;renderLobbyLight()}}}
+  else if(ev==='broadcast'&&d){const p=d.payload||{};if(d.event==='pos')mpOnPos(p);else if(d.event==='ld')mpOnLd(p);else if(d.event==='go')mpOnGo(p);else if(d.event==='emote')showEmote(p);else if(d.event==='q'){SO.q=SO.q||{};SO.q[p.u]=p.r;renderLobbyLight()}}}
 async function refreshRoom(){if(!SO.room)return;try{const r=await rpc('get_room',{p_room:SO.room.id});if(!r){leaveRoomLocal();toast('Oda kapandı','lock');return}applyRoom(r)}catch(e){}}
 function applyRoom(r){const prev=SO.room;SO.room=r;
   if(r.status==='closed'){leaveRoomLocal();toast('Oda kapatıldı','lock');return}
@@ -4851,10 +4860,28 @@ function memberMenu(uid){const r=SO.room;const lead=r.leader_id===SO.me.id;const
   on('mmK',async()=>{await rpc('kick_member',{p_room:r.id,p_user:uid}).catch(e=>toast(e.message,'lock'));closeSheet();refreshRoom()});
   on('mmM',()=>{if(SO.muted[uid])delete SO.muted[uid];else SO.muted[uid]=1;try{localStorage.setItem('lastsoul_muted',JSON.stringify(SO.muted))}catch(e){}closeSheet();renderLobby()})}
 /* ---------------- multiplayer match (positions over Realtime broadcast) ---------------- */
-const MP={active:false,match:0,remotes:{},lastSend:0,waiting:false,done:0,map:0,fast:false};
-function mpStart(r){MP.active=true;MP.match=r.match_no;MP.remotes={};MP.waiting=false;MP.map=r.map;MP.fast=r.mode==='race_fast';closeSheet();
+const MP={active:false,match:0,remotes:{},lastSend:0,waiting:false,done:0,map:0,fast:false,ld:{},goAt:0,t0:0,syncT:0,started:false};
+/* synced start: everyone loads into the match, leader waits for all 'ld' (max 8 s) then sends 'go' → same 3-2-1 for all */
+function mpIsLeader(){return SO.room&&SO.me&&SO.room.leader_id===SO.me.id}
+function mpOnLd(p){if(!p||!p.u)return;(MP.ld[p.m]=MP.ld[p.m]||{})[p.u]=1}
+function mpOnGo(p){if(!MP.active||!G.mp||p.m!==MP.match||MP.goAt)return;MP.goAt=performance.now()+Math.max(0,(p.left||0)-Math.min(400,(SO.rtt||120)/2))}
+function mpCdEl(){let e=$('mpCd');if(!e){e=document.createElement('div');e.id='mpCd';e.className='mpCd';$('ui').appendChild(e)}return e}
+function mpSync(){if(!MP.active||!G.mp||MP.started||!SO.room||G.state==='menu'||G.state==='over'){const e=$('mpCd');if(e&&!e.classList.contains('go'))e.classList.remove('on');return}const now=performance.now(),ch='ls-room-'+SO.room.id,ids=Object.keys(MP.remotes);
+  if(now-MP.syncT>450){MP.syncT=now;RT.bcast(ch,'ld',{u:SO.me.id,m:MP.match});
+    if(MP.goAt&&mpIsLeader())RT.bcast(ch,'go',{u:SO.me.id,m:MP.match,left:Math.round(MP.goAt-now)})}
+  if(!MP.goAt){const ld=MP.ld[MP.match]||{},n=ids.filter(id=>ld[id]).length;
+    if(mpIsLeader()&&(n>=ids.length||now-MP.t0>8000)){MP.goAt=now+3300;RT.bcast(ch,'go',{u:SO.me.id,m:MP.match,left:3300})}
+    else if(!mpIsLeader()&&now-MP.t0>12000)MP.goAt=now+3000;
+    const e=mpCdEl();e.className='mpCd wait on';e.innerHTML='<b>OYUNCULAR BEKLENİYOR</b><small>'+(n+1)+' / '+(ids.length+1)+' hazır</small>';return}
+  const left=MP.goAt-now,e=mpCdEl();
+  if(left>0){const k=Math.min(3,Math.ceil(left/1100));if(e.dataset.k!=k){e.dataset.k=k;e.className='mpCd num on';e.innerHTML='<b>'+k+'</b>';sfx('click')}return}
+  MP.started=true;if(G.state==='paused'){hideScreen('pauseS');G.state='ready';showHud(true)}
+  if(G.state==='ready'){G.inputLock=0;startPlay()}
+  e.dataset.k='';e.className='mpCd num go on';e.innerHTML='<b>BAŞLA!</b>';setTimeout(()=>e.classList.remove('on'),750)}
+setInterval(mpSync,60);
+function mpStart(r){MP.active=true;MP.match=r.match_no;MP.remotes={};MP.waiting=false;MP.goAt=0;MP.started=false;MP.t0=performance.now();MP.syncT=0;MP.map=r.map;MP.fast=r.mode==='race_fast';closeSheet();
   r.members.filter(m=>m.id!==SO.me.id).forEach(m=>MP.remotes[m.id]={d:0,y:H*.42,s:0,a:true,ch:m.avatar,name:m.username});
-  G.mp={room:r.id,match:r.match_no,map:r.map,fast:MP.fast};G.mode='race';G.raceSeed=r.seed>>>0;G.chap=null;['lobbyS','friendsS','notifS'].forEach(hideScreen);toReady();toast('Maç başlıyor! '+r.members.length+' oyuncu','bolt')}
+  G.mp={room:r.id,match:r.match_no,map:r.map,fast:MP.fast};G.mode='race';G.raceSeed=r.seed>>>0;G.chap=null;['lobbyS','friendsS','notifS'].forEach(hideScreen);toReady();$('readyS').classList.add('mpWait');toast('Maç başlıyor! '+r.members.length+' oyuncu','bolt')}
 function mpOnPos(p){const R=MP.remotes[p.u];if(!R||p.m!==MP.match)return;R.d=p.d;R.y=p.y;R.s=p.s;R.a=!!p.a;R.at=performance.now();if(p.end)R.end=1}
 function mpTick(){if(!MP.active||!G.mp||!SO.room)return;const now=performance.now();if(now-MP.lastSend<125)return;MP.lastSend=now;if(G.state==='play')RT.bcast('ls-room-'+SO.room.id,'pos',{u:SO.me.id,m:MP.match,d:Math.round(G.runDist),y:Math.round(soul.y),s:G.score,a:1})}
 function drawMPRunners(){if(!MP.active||!G.mp||(G.state!=='play'&&G.state!=='dying'))return;for(const id in MP.remotes){const r=MP.remotes[id];const gx=soul.x+(r.d-G.runDist),gy=r.y;if(gx<-40||gx>W+40)continue;const ch=CH[r.ch]||CHARS[0];
