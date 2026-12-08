@@ -5156,7 +5156,13 @@ show('menuS');
 G.speed=34;soul.x=W*.5+8;soul.y=GY*.6;
 requestAnimationFrame(t=>{lastT=t;$('fadeK').classList.add('off');requestAnimationFrame(loop)});
 /* PWA: register the service worker only when served from a real web origin (not file:// or sandboxed previews) */
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent|usercontent/.test(location.host)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent|usercontent/.test(location.host)){try{
+  const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
+  /* a new version took over: reload once so the player sees it right away (never mid-run) */
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl||reloaded)return;const go=()=>{if(reloaded)return;reloaded=true;try{save(true)}catch(e){}location.reload()};
+    if(G.state==='play'||G.state==='paused'){const iv=setInterval(()=>{if(G.state!=='play'&&G.state!=='paused'){clearInterval(iv);go()}},1000)}else go()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>{try{reg.update()}catch(e){}};up();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,5*60*1000)}).catch(()=>{})}catch(e){}}
 window.__LS={G,soul,S:()=>S,ST:()=>ST,flap,onPress,toReady,diff,gapOf,startBoss,activatePow,enterPortal,startTransition,rebuildStats,skBuy,skPoints,skFree,skCanBuy,boonTake,BOONS,SYNERGIES,startArena,show,levelXP,save,BOSSES,storyAfterClear,startNGPlus,worldTarget,edPlay,netHost,netJoin,netAccept,NET,raceStartHost,kingBuild,mineCollect,doFuse,FUSIONS,ascClaim,CH,gameOver,M};
 
 </script>
