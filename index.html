@@ -600,6 +600,51 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
 #menuS .lsSoulCv{inset:-55%;width:210%;height:210%;filter:drop-shadow(0 0 14px rgba(200,150,255,.9));-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent 98%);mask-image:radial-gradient(closest-side,#000 62%,transparent 98%)}
 #menuS .lsSoulWrap.tap{animation:lsTap2 .5s cubic-bezier(.2,1.6,.4,1)}@keyframes lsTap2{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-56%) scale(1.15,.9)}100%{transform:translate(-50%,-50%) scale(1)}}
 .pushCard{display:flex;align-items:center;gap:10px;margin:6px 0 10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(124,77,255,.28),rgba(60,30,120,.35));border:1px solid rgba(190,150,255,.45);box-shadow:0 0 18px rgba(150,100,255,.25)}.pushCard div{flex:1;display:flex;flex-direction:column;gap:3px}.pushCard b{font-size:13px;letter-spacing:.08em;color:#fff}.pushCard small{font-size:11.5px;color:#cfc3ff;line-height:1.35}
+
+/* ===== mobile safe area (root cause: the insets were hard-coded to 0) ===== */
+#ui{--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+html,body{height:100%;height:100dvh}
+/* ===== horizontal tab bars: real scrollers ===== */
+.ctabs,.hcats,.hItems,.hscroll{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x;min-width:0;max-width:100%;box-sizing:border-box;scroll-padding-inline:1em}
+.ctabs>*,.hcats>*,.hItems>*,.hscroll>*{flex:0 0 auto;white-space:nowrap}
+.ctabs::-webkit-scrollbar,.hcats::-webkit-scrollbar,.hItems::-webkit-scrollbar,.hscroll::-webkit-scrollbar{display:none}
+.ctabs{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .9em,#000 calc(100% - .9em),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 .9em,#000 calc(100% - .9em),transparent)}
+.ctabs.atStart{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9em),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9em),transparent)}
+.ctabs.atEnd{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .9em);mask-image:linear-gradient(90deg,transparent 0,#000 .9em)}
+.ctabs.atStart.atEnd{-webkit-mask-image:none;mask-image:none}
+/* ===== lobby: no portal, the soul is the hero ===== */
+#menuS .lsPortalBox{display:none}
+#menuS .lsSoulWrap{top:50%;width:37.5%}
+#menuS .lsFloorGlow{position:absolute;left:50%;top:79%;width:46%;height:11%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:2;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--a1,#a24dff) 55%,transparent),transparent);filter:blur(4px);animation:lsFloorP 3.7s ease-in-out infinite}
+@keyframes lsFloorP{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:.45;transform:translate(-50%,-50%) scale(.82)}}
+#menuS .lsAura{position:absolute;left:50%;top:50%;width:52%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:3}
+#menuS .lsAura::before{content:'';position:absolute;inset:8%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--a1) 32%,transparent),transparent 72%);animation:lsAuraG 3.2s ease-in-out infinite}
+@keyframes lsAuraG{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:.95;transform:scale(1.06)}}
+#menuS .lsAura i{position:absolute;left:var(--x);bottom:12%;width:calc(6px*var(--s));height:calc(6px*var(--s));border-radius:50%;background:var(--a2);box-shadow:0 0 8px 2px var(--a1);opacity:0;animation:lsAuraRise 2.6s var(--d) ease-out infinite}
+@keyframes lsAuraRise{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:1}100%{transform:translateY(-260%) scale(.2);opacity:0}}
+#menuS .lsAura.fire i{border-radius:50% 50% 45% 45%;width:calc(7px*var(--s));height:calc(10px*var(--s));animation:lsFire 1.6s var(--d) ease-out infinite}
+@keyframes lsFire{0%{transform:translateY(0) scale(1);opacity:0}12%{opacity:1}100%{transform:translateY(-320%) translateX(8px) scale(.15);opacity:0}}
+#menuS .lsAura.ice i{top:6%;bottom:auto;border-radius:1px;transform:rotate(45deg);animation:lsIce 3.4s var(--d) linear infinite}
+@keyframes lsIce{0%{transform:translateY(0) rotate(45deg);opacity:0}20%{opacity:1}100%{transform:translateY(520%) rotate(225deg);opacity:0}}
+#menuS .lsAura.elec i{top:calc(var(--x)*.8);bottom:auto;width:calc(14px*var(--s));height:2px;border-radius:2px;background:var(--a2);box-shadow:0 0 6px 2px var(--a1);animation:lsElec .9s var(--d) steps(2) infinite}
+@keyframes lsElec{0%{opacity:0;transform:rotate(-35deg) translateX(0)}30%{opacity:1;transform:rotate(25deg) translateX(4px)}60%{opacity:.2;transform:rotate(-60deg) translateX(-3px)}100%{opacity:0}}
+#menuS .lsAura.void i{animation-duration:3.4s}
+#menuS .lsAura.holy i{width:calc(4px*var(--s));height:calc(4px*var(--s));animation-duration:3s}
+@media (prefers-reduced-motion:reduce){#menuS .lsAura i,#menuS .lsFloorGlow,#menuS .lsAura::before{animation:none}}
+/* safe-area follow-ups */
+.invBanner:not(.on){transform:translateY(calc(-100% - var(--safeT,0px) - 2em));visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+#homeS{padding-bottom:0}
+#menuS .lsChar{max-width:calc(100% - 1em);box-sizing:border-box}
+#menuS .charLabel{min-width:0;flex:0 1 auto;text-align:center}
+#menuS .charLabel .nm{font-size:clamp(1.02em,5.4vw,1.25em);white-space:nowrap}
+@media (max-width:340px){#menuS .lsArrow{width:44px;height:44px;font-size:1.1em}#menuS .lsChar{gap:.3em}}
+#menuS .lsAura{width:62%}
+#menuS .lsAura i{width:calc(7px*var(--s));height:calc(7px*var(--s));box-shadow:0 0 10px 3px var(--a1)}
+#menuS .lsAura.elec i{width:calc(20px*var(--s));height:3px;box-shadow:0 0 8px 3px var(--a1)}
+#menuS .lsAura.fire i{width:calc(9px*var(--s));height:calc(13px*var(--s))}
+#menuS .lsAura::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--a1) 45%,transparent),transparent 75%)}
+#menuS .lsFloorGlow{background:radial-gradient(closest-side,color-mix(in srgb,var(--a1,#a24dff) 80%,transparent),transparent)}
 </style>
 </head>
 <body>
@@ -635,7 +680,7 @@ svg{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:none}
     <button class="passMini" data-go="missS" data-tab="pass" aria-label="Soul Pass"><span class="lsPassArt" id="lsPassArt"></span><span class="lsCrown" data-ic="crown"></span><div class="pm"><b>SOUL PASS · SEZON <span id="mSeason">1</span></b><span id="mPassTxt">Seviye 0 / 30</span><div class="xpbar"><i id="mPassBar" style="width:0%"></i></div></div><span class="lsChev">›</span><span class="badge" id="bPass"></span></button>
     <div class="logoWrap"><div class="logo">LAST S<span class="orb"></span>UL</div><div class="orn"><i></i><b></b><i></i></div></div>
     <div class="lsStage" id="lsStage">
-      <div class="lsPortalBox"><div class="lsVortex"></div><div class="lsVortex v2"></div><img class="lsPortal" id="lsPortal" alt=""><div class="lsCore"></div><div class="lsRingGlow"></div><div class="lsSparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="lsFloorGlow"></div><div class="lsAura" id="lsAura"></div>
       <button class="lsSoulWrap" id="lsSoulWrap" aria-label="Ruhuna dokun"><img class="lsSoul" id="lsSoulImg" alt=""><canvas class="lsSoulCv" id="lsSoulCv"></canvas><span class="lsHearts" id="lsHearts"></span></button>
     </div>
     <div class="lsChar"><button class="lsArrow" id="lsPrev" aria-label="Önceki ruh">‹</button><div class="charLabel"><div class="nm" id="mName">Lost Soul</div><span class="rar r0" id="mRar">COMMON</span></div><button class="lsArrow" id="lsNext" aria-label="Sonraki ruh">›</button></div>
@@ -3633,7 +3678,16 @@ window.addEventListener('keydown',e=>{
 });
 document.addEventListener('pointerdown',()=>audioInit(),{capture:true});
 document.addEventListener('touchend',()=>audioInit(),{capture:true});
-document.addEventListener('touchmove',e=>{if(!e.target.closest||!e.target.closest('.scroll'))e.preventDefault()},{passive:false});
+/* block page bounce/zoom, but never block an element that can actually scroll in the finger's direction */
+let tStart=null;document.addEventListener('touchstart',e=>{const t=e.touches[0];tStart=t?{x:t.clientX,y:t.clientY}:null},{passive:true});
+function canScroll(el,dx,dy){const horiz=Math.abs(dx)>Math.abs(dy);
+  for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){if(el.id==='cvs')return false;const cs=getComputedStyle(el);
+    if(horiz){if(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+1)return true}
+    else if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+1)return true;
+    if(el.classList&&el.classList.contains('scroll'))return true}
+  return false}
+document.addEventListener('touchmove',e=>{if(e.touches.length>1){e.preventDefault();return}const t=e.touches[0];const dx=tStart?t.clientX-tStart.x:0,dy=tStart?t.clientY-tStart.y:0;
+  if(!canScroll(e.target,dx,dy))e.preventDefault()},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -4996,7 +5050,7 @@ const LSL={theme:'',bgFlip:false,blinkT:0,mood:'idle',moodT:0,lastTouch:performa
 function lsThemeOf(w){return 'haunted_graveyard';if(LS_THEME[w])return LS_THEME[w];const f=typeof fam==='function'?fam(w):w;return LS_THEME[f]||'haunted_graveyard'}
 function lsTheme(w,force){const th=lsThemeOf(w);if(th===LSL.theme&&!force)return;LSL.theme=th;const m=$('menuS');m.dataset.theme=th;const c=LS_COL[th];m.style.setProperty('--pc',c[0]);m.style.setProperty('--pc2',c[1]);
   const a=$('lsBgA'),b=$('lsBgB');const next=LSL.bgFlip?a:b,prev=LSL.bgFlip?b:a;LSL.bgFlip=!LSL.bgFlip;next.style.backgroundImage='url('+LSA['bg_'+th]+')';next.classList.add('on');prev.classList.remove('on');
-  $('lsPortal').src=LSA['portal_'+th]}
+  const pi=$('lsPortal');if(pi)pi.src=LSA['portal_'+th]}
 /* owned souls only, in collection order */
 function lsOwned(){return CHARS.filter(c=>c.none||(c.u&&c.u.c===0)||S.unl.includes(c.id))}
 function lsCycle(d){const L=lsOwned();if(L.length<2)return;let i=L.findIndex(c=>c.id===S.sel);if(i<0)i=0;const c=L[(i+d+L.length)%L.length];S.sel=c.id;save();sfx('click');vib(8);refreshMenu();lsTouch(true)}
@@ -5035,6 +5089,51 @@ function lsFit(){const sc=document.querySelector('#menuS .lsScroll'),st=$('lsSta
 window.addEventListener('resize',()=>setTimeout(lsFit,60));
 const _lsHook=SCREEN_HOOKS.menuS;SCREEN_HOOKS.menuS=()=>{_lsHook();requestAnimationFrame(lsFit)};setTimeout(lsFit,300);
 
+
+/* character-focused stage: element aura instead of the portal */
+const LS_AURA=[
+  [/thunder|bolt|storm|astro/,'elec','#ffe45c','#fff6b0'],
+  [/hellfire|demon|bdemon|dragon|mdragon|sun|phoenix|fire/,'fire','#ff5a2a','#ffb347'],
+  [/frost|ice|crystal|aurora/,'ice','#7fd8ff','#e6f8ff'],
+  [/reaper|mreaper|void|abyss|shadow|vampire|bat|bats|phantom/,'void','#a25cff','#d8b8ff'],
+  [/golden|gold|god|angel|celestial|starlight|nova|knight/,'holy','#ffd36a','#fff2c4'],
+  [/toxic|jelly|forestg|petal|sakura|kitsune|fox/,'soft','#9dffb0','#ffd1ec'],
+];
+function lsAuraOf(id){for(const a of LS_AURA)if(a[0].test(id))return{k:a[1],c1:a[2],c2:a[3]};return{k:'soft',c1:'#a6c8ff',c2:'#e9e2ff'}}
+let lsAuraId='';
+function lsAuraRefresh(){const el=$('lsAura');if(!el)return;const id=(S&&S.sel)||'lost';if(id===lsAuraId)return;lsAuraId=id;
+  const a=lsAuraOf(id);el.className='lsAura '+a.k;el.style.setProperty('--a1',a.c1);el.style.setProperty('--a2',a.c2);
+  const st=$('lsStage');if(st){st.style.setProperty('--a1',a.c1);st.style.setProperty('--a2',a.c2)}
+  let h='';for(let i=0;i<14;i++){const x=(i*37%100),d=(i*0.29)%2.6,s=.7+(i*13%10)/14;h+='<i style="--x:'+x+'%;--d:'+d.toFixed(2)+'s;--s:'+s.toFixed(2)+'"></i>'}el.innerHTML=h}
+setInterval(()=>{if(curScreen==='menuS')lsAuraRefresh()},400);
+
+/* ===== ScrollableTabs: one behaviour for every horizontal tab/chip bar =====
+   applies to .ctabs (Collection, Missions, Worlds, Friends…), .hcats/.hItems (Soul Home) and any .hscroll.
+   - native momentum scrolling with the finger (touchmove is no longer blocked there, see 60_render.js)
+   - mouse drag-to-scroll on desktop
+   - a drag never counts as a tap (no accidental tab change while swiping)
+   - the selected tab is scrolled into view; soft edge fades show there is more to swipe */
+const HS_SEL='.ctabs,.hcats,.hItems,.hscroll';
+const HS={el:null,x:0,sl:0,moved:false,id:null};
+function hsEdges(el){const a=el.scrollLeft<=2,b=el.scrollLeft+el.clientWidth>=el.scrollWidth-2;el.classList.toggle('atStart',a);el.classList.toggle('atEnd',b)}
+function hsReveal(btn){const bar=btn&&btn.closest&&btn.closest(HS_SEL);if(!bar)return;
+  const r=btn.getBoundingClientRect(),br=bar.getBoundingClientRect(),pad=18;
+  if(r.left<br.left+pad)bar.scrollBy({left:r.left-br.left-pad,behavior:'smooth'});
+  else if(r.right>br.right-pad)bar.scrollBy({left:r.right-br.right+pad,behavior:'smooth'})}
+document.addEventListener('pointerdown',e=>{const bar=e.target.closest&&e.target.closest(HS_SEL);if(!bar)return;
+  HS.el=bar;HS.x=e.clientX;HS.sl=bar.scrollLeft;HS.moved=false;HS.id=e.pointerType==='mouse'?e.pointerId:null},true);
+document.addEventListener('pointermove',e=>{if(!HS.el)return;const dx=e.clientX-HS.x;if(Math.abs(dx)>8)HS.moved=true;
+  if(HS.id!==null&&HS.moved){HS.el.scrollLeft=HS.sl-dx}},true);
+document.addEventListener('pointerup',()=>{if(HS.el)setTimeout(()=>{HS.el=null},0)},true);
+document.addEventListener('pointercancel',()=>{HS.el=null},true);
+document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.matches&&t.matches(HS_SEL)){hsEdges(t);if(HS.el===t&&Math.abs(t.scrollLeft-HS.sl)>8)HS.moved=true}},true);
+document.addEventListener('click',e=>{const bar=e.target.closest&&e.target.closest(HS_SEL);if(!bar)return;
+  if(HS.moved){e.stopPropagation();e.preventDefault();HS.moved=false;return}
+  const btn=e.target.closest('button');if(btn)requestAnimationFrame(()=>hsReveal(btn))},true);
+/* keep edge fades and the active tab in view whenever a screen re-renders its bars */
+function hsScan(){document.querySelectorAll(HS_SEL).forEach(b=>{if(b.offsetParent===null)return;hsEdges(b);const on=b.querySelector('.on');
+  if(on&&!b.dataset.hsOn){b.dataset.hsOn=1;const r=on.getBoundingClientRect(),br=b.getBoundingClientRect();if(r.right>br.right||r.left<br.left)b.scrollLeft+=r.left-br.left-br.width/2+r.width/2}})}
+setInterval(hsScan,500);
 
 /* ================= BOOT ================= */
 function prewarm(){
