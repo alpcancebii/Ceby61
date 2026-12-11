@@ -651,6 +651,22 @@ html,body{height:100%;height:100dvh}
 </style>
 </head>
 <body>
+<script>/* boot guard: if the game has not started after 7 s, show what went wrong + a self-repair button (clears the offline copy, never the save) */
+window.__bootErr=[];window.__bootOK=false;
+window.addEventListener('error',function(e){try{__bootErr.push((e.message||'error')+' @'+((e.filename||'').split('/').pop())+':'+(e.lineno||0)+':'+(e.colno||0))}catch(_){}});
+window.addEventListener('unhandledrejection',function(e){try{__bootErr.push('promise: '+((e.reason&&(e.reason.message||e.reason))||'?'))}catch(_){}});
+setTimeout(function(){if(window.__bootOK)return;var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;background:#0b0618;color:#efeaff;font:15px -apple-system,Helvetica,Arial,sans-serif;text-align:center';
+  d.innerHTML='<b style="font-size:20px;letter-spacing:.08em">LAST SOUL AÇILAMADI</b><div style="opacity:.8">Bu ekranın görüntüsünü geliştiriciye gönder.</div>'+
+   '<pre style="white-space:pre-wrap;word-break:break-word;max-width:100%;max-height:40vh;overflow:auto;background:#1a1030;border:1px solid #5b3fa0;border-radius:12px;padding:10px;font-size:12px;text-align:left">'+
+   (__bootErr.length?__bootErr.slice(0,6).join('\n'):'hata yok (yükleme bitmedi)')+'\n'+navigator.userAgent+'</pre>'+
+   '<button id="lsFix" style="padding:14px 22px;border-radius:14px;border:0;background:#8a5cff;color:#fff;font-weight:800;font-size:15px">ONAR VE YENİDEN AÇ</button>'+
+   '<div style="opacity:.6;font-size:12px">Kayıtların silinmez.</div>';
+  document.body.appendChild(d);
+  document.getElementById('lsFix').onclick=function(){var go=function(){location.replace(location.pathname+'?r='+Date.now())};
+    try{Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}):0,
+      window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}):0]).then(go,go)}catch(e){go()}}},7000);
+</script>
 <div id="backdrop"></div>
 <div id="frame">
 <canvas id="c"></canvas>
@@ -5187,6 +5203,8 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>{try{reg.update()}catch(e){}};up();
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,5*60*1000)}).catch(()=>{})}catch(e){}}
 window.__LS={G,soul,S:()=>S,ST:()=>ST,flap,onPress,toReady,diff,gapOf,startBoss,activatePow,enterPortal,startTransition,rebuildStats,skBuy,skPoints,skFree,skCanBuy,boonTake,BOONS,SYNERGIES,startArena,show,levelXP,save,BOSSES,storyAfterClear,startNGPlus,worldTarget,edPlay,netHost,netJoin,netAccept,NET,raceStartHost,kingBuild,mineCollect,doFuse,FUSIONS,ascClaim,CH,gameOver,M};
+
+window.__bootOK=true;
 
 </script>
 </body>
