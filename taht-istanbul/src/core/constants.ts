@@ -24,11 +24,12 @@ export enum Mat {
   Tile = 9,
   Asphalt = 10,
   Ice = 11,
+  Stair = 12, // one-way: solid only from above (characters pass through from below/side)
 }
-export const MAT_COUNT = 12;
+export const MAT_COUNT = 13;
 
 /** 0 = soft, 1 = indestructible. Explosion radius is scaled by (1-hardness) for each cell. */
-export const MAT_HARDNESS: number[] = [0, 0.15, 1, 0.2, 0.1, 0.3, 0.35, 0.05, 0.55, 0.1, 0.25, 0.05];
+export const MAT_HARDNESS: number[] = [0, 0.15, 1, 0.2, 0.1, 0.3, 0.35, 0.05, 0.55, 0.1, 0.25, 0.05, 0.05];
 
 /** Building plaster palette (index stored in tint grid). Reference: pastel Istanbul facades. */
 export const TINTS: [number, number, number][] = [

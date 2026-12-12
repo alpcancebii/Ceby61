@@ -22,6 +22,7 @@ const MATS: Record<number, MatDef> = {
   [Mat.Metal]: { tex: 'metal', scale: 0.4, rough: 0.5, metal: 0.6 },
   [Mat.Tile]: { tex: 'tile', scale: 0.5, rough: 0.7, metal: 0 },
   [Mat.Asphalt]: { tex: 'asphalt', scale: 0.4, rough: 0.9, metal: 0 },
+  [Mat.Stair]: { tex: 'wood', scale: 0.5, rough: 0.8, metal: 0 },
   [Mat.Ice]: { tex: 'ice', scale: 0.3, rough: 0.15, metal: 0.1 },
 };
 

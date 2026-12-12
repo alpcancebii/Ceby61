@@ -6,6 +6,7 @@ import { defineProps } from './propLibrary';
 import { buildGalata } from './galata';
 import { Background } from './background';
 import { Water } from './water';
+import { buildBackdrop } from './backdrop';
 import { MapData } from './entities';
 import { SEA_LEVEL } from '../core/constants';
 
@@ -31,7 +32,7 @@ export class World {
     this.background = new Background({ quality });
     this.water = new Water(SEA_LEVEL);
     this.lightPool = new LightPool(scene, this.props, [2, 4, 6, 8][quality]);
-    this.group.add(this.background.group, this.terrainRenderer.group, this.props.group, this.water.group);
+    this.group.add(buildBackdrop(16), this.background.group, this.terrainRenderer.group, this.props.group, this.water.group);
     scene.add(this.group);
   }
 

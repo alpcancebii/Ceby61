@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL, GRAVITY, WORLD_W } from '../core/constants';
+import { CELL, GRAVITY, WORLD_W, Mat } from '../core/constants';
 import { clamp } from '../core/rng';
 import { audio } from '../audio/audio';
 import { CharacterModel } from './characterModel';
@@ -65,9 +65,13 @@ export class Fighter {
   get headY() { return this.y + this.h; }
   get busy() { return this.state === 'tumble' || this.state === 'down' || this.state === 'getup'; }
 
-  private collides(ctx: GameCtx, x: number, y: number, h = this.h) {
-    return ctx.terrain.boxSolid(x - this.w / 2, y, x + this.w / 2, y + h);
+  /** owTop: highest stair-top that counts as solid (defaults to current feet: stairs are one-way). */
+  private collides(ctx: GameCtx, x: number, y: number, h = this.h, owTop = this.y) {
+    if (this.dropT > 0) owTop = -1;
+    return ctx.terrain.boxSolidChar(x - this.w / 2, y, x + this.w / 2, y + h, owTop);
   }
+  /** >0 while dropping down through stairs (hold down). */
+  dropT = 0;
 
   resetTurn(unlimited: boolean) {
     this.fuel = JET_FUEL; this.jetOn = false; this.superJump = false;
@@ -88,7 +92,7 @@ export class Fighter {
   }
 
   update(dt: number, inp: Controls, ctx: GameCtx) {
-    this.stateT += dt; this.hurtT -= dt; this.flipT -= dt;
+    this.stateT += dt; this.hurtT -= dt; this.flipT -= dt; if (this.dropT > 0) this.dropT -= dt;
     const t = ctx.terrain;
     const G = GRAVITY * ctx.gravityMul;
     if (!this.alive) {
@@ -202,6 +206,12 @@ export class Fighter {
     // ------------------------------------------------ normal movement
     const gait = this.def.gait.speed;
     const wantCrouch = this.onGround && inp.my < -0.5 && Math.abs(inp.mx) < 0.3;
+    // hold down while standing on a staircase: drop through it
+    if (wantCrouch && this.ride === null && this.state === 'normal') {
+      const ty = Math.floor((this.y - 0.05) / CELL);
+      const onStair = [this.x - this.w * 0.3, this.x, this.x + this.w * 0.3].some((px) => t.getCell(Math.floor(px / CELL), ty) === Mat.Stair);
+      if (onStair && !this.inLadder(ctx)) { this.dropT = 0.22; this.onGround = false; }
+    }
     this.crouch = wantCrouch;
     const newH = wantCrouch ? 1.05 : 1.55;
     if (newH > this.h && this.collides(ctx, this.x, this.y, newH)) { /* keep crouched under low ceilings */ } else this.h = newH;
@@ -328,12 +338,14 @@ export class Fighter {
     const sdx = dx / steps;
     for (let i = 0; i < steps; i++) {
       const nx = this.x + sdx;
-      if (!this.collides(ctx, nx, this.y)) { this.x = nx; continue; }
+      // grounded walkers treat stair steps up to knee height as solid so they climb them
+      const ow = this.y + (this.onGround ? 0.5 : 0);
+      if (!this.collides(ctx, nx, this.y, this.h, ow)) { this.x = nx; continue; }
       let stepped = false;
       if (this.onGround || this.state === 'climb' || this.state === 'normal') {
         for (const up of [0.25, 0.5, 0.6]) {
           if (!this.onGround && up > 0.25) break;
-          if (!this.collides(ctx, nx, this.y + up)) { this.x = nx; this.y += up; stepped = true; break; }
+          if (!this.collides(ctx, nx, this.y + up, this.h, this.y + up)) { this.x = nx; this.y += up; stepped = true; break; }
         }
       }
       if (!stepped) return true;

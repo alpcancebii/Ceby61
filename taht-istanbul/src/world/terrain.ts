@@ -49,6 +49,19 @@ export class Terrain {
     return false;
   }
 
+  /** Character collision: one-way Stair cells only count when their top is at or below `owTop` (the feet). */
+  boxSolidChar(x0: number, y0: number, x1: number, y1: number, owTop: number): boolean {
+    const cx0 = Math.floor(x0 / CELL), cx1 = Math.floor((x1 - 1e-6) / CELL);
+    const cy0 = Math.floor(y0 / CELL), cy1 = Math.floor((y1 - 1e-6) / CELL);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const m = this.getCell(cx, cy);
+      if (m === Mat.Empty) continue;
+      if (m === Mat.Stair && (cy + 1) * CELL > owTop + 1e-4) continue;
+      return true;
+    }
+    return false;
+  }
+
   circleSolid(x: number, y: number, r: number): boolean {
     const cx0 = Math.floor((x - r) / CELL), cx1 = Math.floor((x + r) / CELL);
     const cy0 = Math.floor((y - r) / CELL), cy1 = Math.floor((y + r) / CELL);

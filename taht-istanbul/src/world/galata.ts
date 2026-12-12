@@ -140,15 +140,17 @@ export function buildGalata(t: Terrain, p: Props): MapData {
       if (k < floors - 1) {
         const left = k % 2 === 0;
         if (o.stairs && x1 - x0 > 17) {
-          // real staircase: 8 steps of 0.45 x 0.7, and a hole in the slab above the upper steps
+          // real staircase (one-way steps: walk under it, climb from either end, hold down to drop)
+          // 12 steps of 0.3 rise x 0.55 run, rising from the wall toward the room centre; hole above upper steps
           const dir = left ? 1 : -1;
-          const sx = left ? x0 + WALL + 1.2 : x1 - WALL - 1.2;
-          for (let s = 0; s < 8; s++) {
-            const a = sx + dir * s * 0.7, b = a + dir * 0.7;
-            t.fillRect(Math.min(a, b), Math.max(yb, yb + (s + 1) * 0.45 - 0.75), Math.max(a, b), yb + (s + 1) * 0.45, Mat.Wood);
-          }
-          const h0 = sx + dir * 2.0, h1 = sx + dir * 5.8;
+          const sx = left ? x0 + WALL + 0.9 : x1 - WALL - 0.9;
+          const h0 = sx + dir * 0.8, h1 = sx + dir * 6.05;
           t.clearRect(Math.min(h0, h1), yb + FH - SLAB, Math.max(h0, h1), yb + FH);
+          for (let s = 0; s < 12; s++) {
+            const a = sx + dir * s * 0.55, b = a + dir * 0.55;
+            const top = yb + (s + 1) * 0.3;
+            t.fillRect(Math.min(a, b), Math.max(yb, top - 0.6), Math.max(a, b), top, s === 11 ? Mat.Plaster : Mat.Stair, s === 11 ? tint : 0);
+          }
         } else {
           const hx = left ? x0 + WALL + 0.6 : x1 - WALL - 2.6;
           t.clearRect(hx, yb + FH - SLAB, hx + 2, yb + FH);
