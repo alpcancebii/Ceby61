@@ -6,6 +6,7 @@ import { audio } from '../audio/audio';
 import { World } from '../world/world';
 import { Particles } from '../render/particles';
 import { SceneLights } from '../render/renderer';
+import { TOMBS } from './cosmetics';
 import { CameraRig } from './camera';
 import { Fighter } from './fighter';
 import { charById, FAMILIES } from './characters';
@@ -17,7 +18,7 @@ import { Bot } from './bot';
 import { MovingPlatform } from '../world/entities';
 import { Portal, updatePortals, tickPortalTurns, meltCocoon, standInDied } from './extraItems';
 
-export interface TeamConfig { charIds: string[]; bot: boolean; difficulty: number; name?: string; costume?: number }
+export interface TeamConfig { charIds: string[]; bot: boolean; difficulty: number; name?: string; costume?: number; tomb?: number }
 export interface MatchConfig {
   teams: TeamConfig[];
   turnTime: number; matchTime: number; waterTime: number; hp: number; gravity: number; wind: boolean; items: boolean; unlimitedJet: boolean;
@@ -28,6 +29,10 @@ export interface MatchConfig {
   map?: string;
   /** Rule set (see RULES). */
   rules?: RuleId;
+}
+function tintTomb(o: THREE.Object3D, style: number) {
+  const st = TOMBS[style] ?? TOMBS[0];
+  o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm?.color) { mm.color.setRGB(...st.color); if (st.glow) { mm.emissive?.setRGB(st.color[0] * st.glow * 0.3, st.color[1] * st.glow * 0.3, st.color[2] * st.glow * 0.3); } } });
 }
 export type RuleId = 'classic' | 'sudden' | 'chaos' | 'moon' | 'onehit';
 export const RULES: { id: RuleId; name: string; desc: string; apply: (c: MatchConfig) => void }[] = [
@@ -804,7 +809,7 @@ export class Game implements GameCtx {
   private placeTomb(f: Fighter) {
     if (f.state === 'drowned') { this.scene.remove(f.model.root); return; }
     this.scene.remove(f.model.root);
-    const t = makeFx('tombstone'); t.position.set(f.x, f.y, -0.3); this.scene.add(t); this.tombs.push(t);
+    const t = makeFx('tombstone'); tintTomb(t, this.config.teams[f.team]?.tomb ?? 0); t.position.set(f.x, f.y, -0.3); this.scene.add(t); this.tombs.push(t);
     (t as any)._f = f;
   }
 

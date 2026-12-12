@@ -5,6 +5,16 @@ import { CHARACTERS, FAMILIES, charById } from '../game/characters';
 import { DEFAULT_CONFIG, TeamConfig, RULES, RuleId } from '../game/game';
 import { MAPS } from '../world/maps';
 import { mapPicker, mapName } from './mapPicker';
+import { OUTFITS, TOMBS, wallet, owns, titleName } from '../game/cosmetics';
+
+/** Equipped cosmetics travel with the member's character list, so everyone sees them. */
+function cosmeticTokens(): string[] {
+  const t: string[] = [];
+  if (wallet.outfit && owns('outfit:' + wallet.outfit)) t.push('outfit_' + wallet.outfit);
+  if (wallet.tomb !== 'classic' && owns('tomb:' + wallet.tomb)) t.push('tomb_' + wallet.tomb);
+  if (wallet.title !== 'none' && owns('title:' + wallet.title)) t.push('title_' + wallet.title);
+  return t;
+}
 import { RNG } from '../core/rng';
 import { settings } from '../core/settings';
 import { audio } from '../audio/audio';
@@ -12,6 +22,7 @@ import { audio } from '../audio/audio';
 const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+export type OnlineView = 'create' | 'join' | 'browse' | 'leaderboard' | 'account' | 'clan' | 'districts';
 export interface RoomMember { id: string; username: string; code: string; ready: boolean; family: number; chars: string; joined_at: string; stale: boolean }
 export interface Room {
   id: string; code: string; name: string; leader_id: string; max_players: number; map: string; rules?: RuleId; turn_time: number; team_size: number;
@@ -82,8 +93,8 @@ export class Online {
   }
 
   /** Entry point from the menu. */
-  async open(view: 'create' | 'join' | 'browse' | 'leaderboard' | 'account', code?: string) {
-    if (this.room && view !== 'leaderboard' && view !== 'account') { this.showLobby(); return; }
+  async open(view: OnlineView, code?: string) {
+    if (this.room && (view === 'create' || view === 'join' || view === 'browse')) { this.showLobby(); return; }
     if (!sb.signedIn) return this.accountScreen(() => this.open(view, code));
     if (!this.me) {
       try { await sb.loadProfile(); } catch (e: any) { return this.errorScreen(e.message); }
@@ -93,7 +104,93 @@ export class Online {
     else if (view === 'join') this.joinScreen(code);
     else if (view === 'browse') this.browseScreen();
     else if (view === 'leaderboard') this.leaderboardScreen();
+    else if (view === 'clan') this.clanScreen();
+    else if (view === 'districts') this.districtScreen();
     else this.accountScreen();
+  }
+
+  // ------------------------------------------------------------------ families (Ailem)
+  private async clanScreen() {
+    const body = el('div', 'netlist', '<p><small>Yükleniyor…</small></p>');
+    this.open_('Ailem', body);
+    let clan: any;
+    try { clan = await sb.rpc<any>('taht_my_clan'); } catch (e: any) { body.innerHTML = `<p class="netmsg bad">${esc(e.message)}</p>`; return; }
+    body.innerHTML = '';
+    const box = el('div', 'netmsg');
+    if (clan) {
+      const lead = clan.leader_id === this.me?.id;
+      body.append(el('div', 'clanhead', `<h3 class="goldtext">[${esc(clan.tag)}] ${esc(clan.name)}</h3><small>${esc(clan.motto || '—')}</small><div>Bu hafta <b>${clan.week_points}</b> bölge puanı · toplam ${clan.total_points} · ${clan.members.length}/20 üye · ${clan.open ? 'yeni üyeye açık' : 'kapalı'}</div>`));
+      for (const m of clan.members) {
+        const row = el('div', 'netrow', `<div><b>${m.leader ? '♛ ' : ''}@${esc(m.username)}</b><small>${m.leader ? 'Reis · ' : ''}${m.xp} XP</small></div>`);
+        if (lead && !m.leader) row.append(this.btn('At', 'mini', async () => { try { await sb.rpc('taht_clan_kick', { p_user: m.id }); this.clanScreen(); } catch (e: any) { this.msg(box, e.message); } }));
+        body.append(row);
+      }
+      body.append(box, el('p', '', '<small>Ailen, üyelerinin online maçlarında oynanan haritanın bölgesine puan kazanır. Bölge Savaşları’na bak.</small>'));
+      const foot = [this.btn('Bölge Savaşları', 'primary', () => this.districtScreen())];
+      if (lead) {
+        foot.push(this.btn(clan.open ? 'Alımı Kapat' : 'Alımı Aç', '', async () => { try { await sb.rpc('taht_clan_update', { p: { open: !clan.open } }); this.clanScreen(); } catch (e: any) { this.msg(box, e.message); } }));
+        foot.push(this.btn('Sloganı Değiştir', '', () => {
+          const b2 = el('div', 'netform'); const inp = this.input('Slogan (en fazla 60)', 'text', clan.motto || ''); inp.maxLength = 60; const bx = el('div', 'netmsg'); b2.append(inp, bx);
+          this.open_('Aile Sloganı', b2, [this.btn('Kaydet', 'primary', async () => { try { await sb.rpc('taht_clan_update', { p: { motto: inp.value } }); this.clanScreen(); } catch (e: any) { this.msg(bx, e.message); } })]);
+        }));
+      }
+      foot.push(this.btn('Aileden Ayrıl', '', async () => {
+        if (!confirm(lead && clan.members.length > 1 ? 'Ayrılırsan reislik en eski üyeye geçer. Emin misin?' : 'Aileden ayrılmak istediğine emin misin?')) return;
+        try { await sb.rpc('taht_clan_leave'); this.clanScreen(); } catch (e: any) { this.msg(box, e.message); }
+      }));
+      this.open_('Ailem', body, foot);
+      return;
+    }
+    // not in a family: browse + create
+    const q = this.input('Aile ara (ad veya etiket)');
+    const list = el('div', 'netlist');
+    const load = async () => {
+      list.innerHTML = '<p><small>Yükleniyor…</small></p>';
+      try {
+        const rows = await sb.rpc<any[]>('taht_clan_list', { p_q: q.value.trim() });
+        list.innerHTML = rows.length ? '' : '<p><small>Aile bulunamadı. İlk aileyi sen kur!</small></p>';
+        for (const r of rows) {
+          const row = el('div', 'netrow', `<div><b>[${esc(r.tag)}] ${esc(r.name)}</b><small>${esc(r.motto || '')} · ${r.n}/20 üye · bu hafta ${r.week_points} puan${r.open ? '' : ' · kapalı'}</small></div>`);
+          if (r.open && r.n < 20) row.append(this.btn('Katıl', 'mini primary', async () => { try { await sb.rpc('taht_clan_join', { p_clan: r.id }); this.clanScreen(); } catch (e: any) { this.msg(box, e.message); } }));
+          list.append(row);
+        }
+      } catch (e: any) { list.innerHTML = `<p class="netmsg bad">${esc(e.message)}</p>`; }
+    };
+    let t: any; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 350); });
+    body.append(el('p', '', '<small>Henüz bir ailen yok. Bir aileye katıl ya da kendi aileni kur (en fazla 20 kişi).</small>'), q, list, box);
+    load();
+    this.open_('Ailem', body, [this.btn('Aile Kur', 'primary', () => {
+      const f = el('div', 'netform');
+      const n = this.input('Aile adı (3-20)'); n.maxLength = 20;
+      const tg = this.input('Etiket (2-4 harf, ör. KRT)'); tg.maxLength = 4; tg.style.textTransform = 'uppercase';
+      const mo = this.input('Slogan (isteğe bağlı)'); mo.maxLength = 60;
+      const bx = el('div', 'netmsg'); f.append(n, tg, mo, bx);
+      this.open_('Aile Kur', f, [this.btn('Kur', 'primary', async () => {
+        try { await sb.rpc('taht_clan_create', { p_name: n.value, p_tag: tg.value, p_motto: mo.value }); this.clanScreen(); } catch (e: any) { this.msg(bx, e.message); }
+      })]);
+    })]);
+  }
+
+  // ------------------------------------------------------------------ district wars (Bölge Savaşları)
+  private async districtScreen() {
+    const body = el('div', '', '<p><small>Yükleniyor…</small></p>');
+    this.open_('Bölge Savaşları', body);
+    try {
+      const [rows, clan] = await Promise.all([sb.rpc<any[]>('taht_districts'), sb.rpc<any>('taht_my_clan')]);
+      body.innerHTML = '';
+      body.append(el('p', '', `<small>12 harita = 12 bölge. Online maç bitince, oynanan haritanın bölgesine her ailenin üyeleri puan kazandırır: oynamak 1, her eleme 1, galibiyet +3. Puan için maçta en az iki farklı taraf olmalı. Haftanın birincisi bölgeyi <b>gelecek hafta</b> elinde tutar (her pazartesi yeni hafta).${clan ? ` Ailen: <b>[${esc(clan.tag)}] ${esc(clan.name)}</b>` : ' <b>Puan kazanmak için bir aileye katıl.</b>'}</small>`));
+      const grid = el('div', 'distgrid');
+      for (const d of rows) {
+        const m = MAPS.find((x) => x.id === d.id);
+        const c = el('div', 'dist', `<b>${esc(m?.name ?? d.id)}</b>
+          <small>Bölge sahibi: ${d.owner ? `<span class="gold">[${esc(d.owner.tag)}] ${esc(d.owner.name)}</span>` : 'yok'}</small>
+          <small>Bu hafta önde: ${d.leader ? `[${esc(d.leader.tag)}] ${esc(d.leader.name)} · ${d.leader.points}` : '—'}</small>
+          ${clan ? `<small>Ailen: ${d.mine} puan</small>` : ''}`);
+        grid.append(c);
+      }
+      body.append(grid);
+      this.open_('Bölge Savaşları', body, [this.btn('Ailem', '', () => this.clanScreen()), this.btn('Oda Kur', 'primary', () => this.open('create'))]);
+    } catch (e: any) { body.innerHTML = `<p class="netmsg bad">${esc(e.message)}</p>`; }
   }
 
   private errorScreen(m: string) {
@@ -297,7 +394,7 @@ export class Online {
 
   private async pushReady(ready: boolean) {
     if (!this.room) return;
-    try { await sb.rpc('taht_set_ready', { p_room: this.room.id, p_ready: ready, p_family: -1, p_chars: this.myChars }); this.poke(); await this.refresh(); } catch (e: any) { this.toastLobby(e.message); }
+    try { await sb.rpc('taht_set_ready', { p_room: this.room.id, p_ready: ready, p_family: -1, p_chars: [this.myChars, ...cosmeticTokens()].filter(Boolean).join(',') }); this.poke(); await this.refresh(); } catch (e: any) { this.toastLobby(e.message); }
   }
 
   private toastLobby(t: string) { const m = this.lobbyEl?.querySelector('.lobbymsg'); if (m) { m.textContent = t; m.classList.add('show'); setTimeout(() => m.classList.remove('show'), 3500); } }
@@ -342,8 +439,10 @@ export class Online {
     const mem = el('div', 'members');
     r.members.forEach((m, i) => {
       const fam = FAMILIES[i % FAMILIES.length];
-      const chars = (m.chars || '').split(',').filter(Boolean).slice(0, r.team_size).map((c) => charById(c).name).join(', ');
-      const row = el('div', 'member' + (m.stale ? ' stale' : ''), `<i style="background:${fam.color}"></i><div><b>@${esc(m.username)}</b>${m.id === r.leader_id ? ' <span class="tag">LİDER</span>' : ''}<small style="color:${fam.color}">${fam.name}</small><small>${esc(chars)}</small></div><span class="rd ${m.ready || m.id === r.leader_id ? 'on' : ''}">${m.id === r.leader_id ? 'Ev sahibi' : m.ready ? 'Hazır' : 'Bekliyor'}${m.stale ? ' · bağlantı yok' : ''}</span>`);
+      const toks = (m.chars || '').split(',').filter(Boolean);
+      const chars = toks.filter((c) => CHARACTERS.some((x) => x.id === c)).slice(0, r.team_size).map((c) => charById(c).name).join(', ');
+      const ttl = titleName(toks.find((c) => c.startsWith('title_'))?.slice(6) ?? '');
+      const row = el('div', 'member' + (m.stale ? ' stale' : ''), `<i style="background:${fam.color}"></i><div><b>@${esc(m.username)}</b>${m.id === r.leader_id ? ' <span class="tag">LİDER</span>' : ''}${ttl ? `<small style="color:#ffd76a">${esc(ttl)}</small>` : ''}<small style="color:${fam.color}">${fam.name}</small><small>${esc(chars)}</small></div><span class="rd ${m.ready || m.id === r.leader_id ? 'on' : ''}">${m.id === r.leader_id ? 'Ev sahibi' : m.ready ? 'Hazır' : 'Bekliyor'}${m.stale ? ' · bağlantı yok' : ''}</span>`);
       if (leader && m.id !== this.uid && r.status === 'lobby') { const k = this.btn('Çıkar', '', async () => { try { await sb.rpc('taht_kick', { p_room: r.id, p_user: m.id }); this.poke(); this.refresh(); } catch (e: any) { this.toastLobby(e.message); } }); k.classList.add('mini'); row.append(k); }
       mem.append(row);
     });
@@ -486,7 +585,9 @@ export function planFromRoom(r: Room): MatchPlan {
     const pool = CHARACTERS.map((c) => c.id).filter((c) => !ids.includes(c) && !used.has(c));
     while (ids.length < r.team_size && pool.length) ids.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
     ids.forEach((c) => used.add(c));
-    return { charIds: ids, bot: false, difficulty: 1, costume: i % 2, name: `${FAMILIES[i % FAMILIES.length].name} · @${m.username}` };
+    const toks = (m.chars || '').split(',');
+    const oi = OUTFITS.findIndex((o) => toks.includes('outfit_' + o.id)), ti = TOMBS.findIndex((t) => toks.includes('tomb_' + t.id));
+    return { charIds: ids, bot: false, difficulty: 1, costume: oi >= 0 ? 100 + oi : i % 2, tomb: Math.max(0, ti), name: `${FAMILIES[i % FAMILIES.length].name} · @${m.username}` };
   });
   // 'random' resolves from the match seed, so every device lands on the same district
   const map = MAPS.some((m) => m.id === r.map) ? r.map : MAPS[(r.seed >>> 0) % MAPS.length].id;

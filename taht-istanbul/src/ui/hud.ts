@@ -277,7 +277,7 @@ export class Hud {
         const card = el('div', 'card' + (usable ? '' : ' off') + (g.selected.key === it.key ? ' sel' : ''));
         const img = document.createElement('img'); img.src = itemIcon(it.key, 104); img.alt = it.name;
         const txt = el('div');
-        txt.append(el('div', 't', `${String(it.no).padStart(2, '0')}. ${it.name}`), el('div', 'd', it.implemented ? it.desc : 'Bu ekipman henüz geliştirilmedi (Aşama 3).'));
+        txt.append(el('div', 't', `${String(it.no).padStart(2, '0')}. ${it.name}`), el('div', 'd', it.implemented ? it.desc : 'Bu ekipman henüz geliştirilmedi.'));
         if (it.implemented && !it.action) txt.append(el('div', 'tag', 'Aksiyon harcamaz'));
         card.append(img, txt, el('div', 'q', it.implemented ? (isFinite(ammo) ? '×' + ammo : '∞') : ''));
         if (usable) card.addEventListener('pointerup', (e) => {

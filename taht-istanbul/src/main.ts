@@ -1,4 +1,5 @@
 import { mapName } from './ui/mapPicker';
+import { rewardMatch } from './game/cosmetics';
 import './ui/styles.css';
 import { Renderer } from './render/renderer';
 import { settings, saveSettings } from './core/settings';
@@ -246,6 +247,13 @@ class App {
     for (const t of g.teams) {
       const alive = t.fighters.filter((f) => f.alive);
       stats.append(el('div', 'fam', `<h4 style="color:${t.color}">${t.name}${t.bot ? ' (Bot)' : ''}</h4><small>Hayatta: ${alive.length}/${t.fighters.length} · Toplam can: ${alive.reduce((s, f) => s + f.hp, 0)}</small><br><small>${t.fighters.map((f) => `${f.def.name}${f.alive ? '' : ' ✝'}`).join(', ')}</small>`));
+    }
+    // cosmetic rewards (earned by playing; stored on this device)
+    const mySeat = this.net && this.plan ? this.plan.seats.find((s) => s.uid === this.myUid) : null;
+    const myTeam = mySeat ? mySeat.team : g.teams.findIndex((t) => !t.bot);
+    if (myTeam >= 0 && this.plan?.roomId !== 'selftest') {
+      const rw = rewardMatch({ mode: g.config.mode, win: r.winner === myTeam, kills: g.kills(myTeam) });
+      if (rw.akce > 0) p.append(el('p', 'reward', `<b class="goldtext">+${rw.akce} Akçe</b> · +${rw.sxp} Sezon XP <small>(Mağaza ve Sezon Bileti için)</small>`));
     }
     p.append(stats, el('p', '', `<small>Süre: ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, '0')} · Tur: ${g.turnNo}</small>`));
     const f = el('div', 'footer');

@@ -1,3 +1,4 @@
+import { myCostume } from '../game/cosmetics';
 import * as THREE from 'three';
 import { Background } from '../world/background';
 import { Water } from '../world/water';
@@ -59,7 +60,7 @@ export class MenuScene {
 
   setCharacter(id: string, costume: number) {
     if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
-    this.model = new CharacterModel(charById(id), costume, FAMILIES[0].color);
+    this.model = new CharacterModel(charById(id), myCostume(costume), FAMILIES[0].color);
     this.model.root.position.set(1.2, 0, 0.6);
     this.model.root.scale.setScalar(1.55);
     this.model.root.traverse((o) => { (o as THREE.Mesh).castShadow = true; });

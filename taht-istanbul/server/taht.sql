@@ -185,7 +185,7 @@ $$ declare me uuid := public._me(); r taht_rooms; n int; nr int; begin
 -- Every player reports the result they saw. Stats are credited when all connected members reported;
 -- the winner is the one most reports agree on (the host's report breaks ties).
 create or replace function public.taht_submit_result(p_room uuid,p_match int,p_winner uuid,p_draw boolean,p_kills int,p_damage int) returns jsonb language plpgsql security definer set search_path=public as
-$$ declare me uuid := public._me(); r taht_rooms; w uuid; d boolean; cnt int; begin
+$$ declare me uuid := public._me(); r taht_rooms; w uuid; d boolean; cnt int; dist text; begin
   select * into r from taht_rooms where id=p_room; if r.match_no<>p_match or not public.taht_is_member(p_room) then return public._taht_room_json(p_room); end if;
   if p_winner is not null and not exists(select 1 from taht_room_members where room_id=p_room and user_id=p_winner) then p_winner := null; end if;
   insert into taht_results(room_id,match_no,user_id,winner,draw,kills,damage) values(p_room,p_match,me,p_winner,coalesce(p_draw,false),least(greatest(coalesce(p_kills,0),0),12),least(greatest(coalesce(p_damage,0),0),2000)) on conflict do nothing;
@@ -198,6 +198,15 @@ $$ declare me uuid := public._me(); r taht_rooms; w uuid; d boolean; cnt int; be
         wins=s.wins+(case when not d and h.user_id=w then 1 else 0 end),
         xp=s.xp+20+h.kills*10+(case when not d and h.user_id=w then 50 else 0 end), updated_at=now()
       from taht_results h where h.room_id=p_room and h.match_no=p_match and s.user_id=h.user_id;
+    -- district war points for families: needs at least two different sides (two families, or a family and a player without one)
+    dist := case when r.map = any(public._taht_districts()) then r.map else (public._taht_districts())[(r.seed % 12)::int + 1] end;
+    if (select count(distinct coalesce(cm.clan_id::text, h.user_id::text)) from taht_results h left join taht_clan_members cm on cm.user_id=h.user_id
+        where h.room_id=p_room and h.match_no=p_match) >= 2 then
+      insert into taht_clan_points(clan_id,district,week,points)
+        select cm.clan_id, dist, public._taht_week(), sum(1 + h.kills + (case when not d and h.user_id=w then 3 else 0 end))::int
+        from taht_results h join taht_clan_members cm on cm.user_id=h.user_id where h.room_id=p_room and h.match_no=p_match group by cm.clan_id
+      on conflict (clan_id,district,week) do update set points=taht_clan_points.points+excluded.points;
+    end if;
     update taht_rooms set status='lobby',updated_at=now() where id=p_room and status='playing';
   else perform public._taht_touch(p_room); end if;
   return public._taht_room_json(p_room); end $$;
@@ -229,8 +238,104 @@ create or replace function public.taht_leaderboard() returns jsonb language sql 
 $$ select coalesce(jsonb_agg(x order by x.xp desc),'[]') from (select p.username,p.player_code as code,s.games,s.wins,s.kills,s.xp from taht_stats s join player_profiles p on p.id=s.user_id
    where s.games>0 order by s.xp desc limit 50) x $$;
 
+-- ---------- families (Ailem) + district wars (Bölge Savaşları) ----------
+-- The 12 districts are the 12 maps, in the same order as MAPS in src/world/maps.ts.
+create or replace function public._taht_districts() returns text[] language sql immutable as
+$$ select array['galata','kadikoy','balat','karakoy','bogaz','carsi','sultanahmet','eminonu','beyoglu','uskudar','atasehir','adalar'] $$;
+create table if not exists public.taht_clans(
+  id uuid primary key default gen_random_uuid(),
+  name text unique not null check (char_length(name) between 3 and 20),
+  tag text unique not null check (tag ~ '^[A-Z0-9]{2,4}$'),
+  motto text not null default '' check (char_length(motto) <= 60),
+  open boolean not null default true,
+  leader_id uuid not null references public.player_profiles(id) on delete cascade,
+  created_at timestamptz not null default now());
+create table if not exists public.taht_clan_members(
+  user_id uuid primary key references public.player_profiles(id) on delete cascade,
+  clan_id uuid not null references public.taht_clans(id) on delete cascade,
+  joined_at timestamptz not null default now());
+create table if not exists public.taht_clan_points(
+  clan_id uuid not null references public.taht_clans(id) on delete cascade,
+  district text not null,
+  week date not null,
+  points int not null default 0,
+  primary key (clan_id, district, week));
+alter table public.taht_clans enable row level security;
+alter table public.taht_clan_members enable row level security;
+alter table public.taht_clan_points enable row level security;
+
+create or replace function public._taht_week() returns date language sql stable as $$ select date_trunc('week', now())::date $$;
+create or replace function public._taht_clan_json(c uuid) returns jsonb language sql stable security definer set search_path=public as
+$$ select jsonb_build_object('id',k.id,'name',k.name,'tag',k.tag,'motto',k.motto,'open',k.open,'leader_id',k.leader_id,
+     'week_points',coalesce((select sum(points) from taht_clan_points where clan_id=k.id and week=public._taht_week()),0),
+     'total_points',coalesce((select sum(points) from taht_clan_points where clan_id=k.id),0),
+     'members',coalesce((select jsonb_agg(public._profile_json(p)||jsonb_build_object('leader',p.id=k.leader_id,
+         'xp',coalesce((select xp from taht_stats s where s.user_id=p.id),0)) order by m.joined_at)
+       from taht_clan_members m join player_profiles p on p.id=m.user_id where m.clan_id=k.id),'[]'))
+   from taht_clans k where k.id=c $$;
+create or replace function public.taht_my_clan() returns jsonb language sql stable security definer set search_path=public as
+$$ select public._taht_clan_json(m.clan_id) from taht_clan_members m where m.user_id=auth.uid() $$;
+create or replace function public.taht_clan_list(p_q text default '') returns jsonb language sql stable security definer set search_path=public as
+$$ select coalesce(jsonb_agg(x order by x.week_points desc, x.n desc),'[]') from (
+     select k.id,k.name,k.tag,k.motto,k.open,(select count(*) from taht_clan_members m where m.clan_id=k.id) as n,
+       coalesce((select sum(points) from taht_clan_points where clan_id=k.id and week=public._taht_week()),0) as week_points
+     from taht_clans k where coalesce(p_q,'')='' or k.name ilike '%'||replace(replace(p_q,'%',''),'_','')||'%' or k.tag=upper(p_q)
+     order by week_points desc limit 50) x $$;
+create or replace function public.taht_clan_create(p_name text,p_tag text,p_motto text default '') returns jsonb language plpgsql security definer set search_path=public as
+$$ declare me uuid := public._me(); cid uuid; n text := trim(p_name); t text := upper(trim(p_tag)); w text; begin
+  if not exists(select 1 from player_profiles where id=me) then raise exception 'Önce kullanıcı adı seç'; end if;
+  if exists(select 1 from taht_clan_members where user_id=me) then raise exception 'Zaten bir ailedesin'; end if;
+  if char_length(n) not between 3 and 20 or n !~ '^[[:alnum:] çğıöşüÇĞİÖŞÜ.-]+$' then raise exception 'Aile adı 3-20 harf/rakam olmalı'; end if;
+  if t !~ '^[A-Z0-9]{2,4}$' then raise exception 'Etiket 2-4 büyük harf/rakam olmalı'; end if;
+  foreach w in array array['sik','amk','orospu','yarrak','ibne','kahpe','pezevenk','fuck','shit','nigg'] loop
+    if lower(n) like '%'||w||'%' or lower(t) like '%'||w||'%' then raise exception 'Bu ad kullanılamaz'; end if; end loop;
+  if exists(select 1 from taht_clans where lower(name)=lower(n)) then raise exception 'Bu aile adı alınmış'; end if;
+  if exists(select 1 from taht_clans where tag=t) then raise exception 'Bu etiket alınmış'; end if;
+  insert into taht_clans(name,tag,motto,leader_id) values(n,t,left(coalesce(trim(p_motto),''),60),me) returning id into cid;
+  insert into taht_clan_members(user_id,clan_id) values(me,cid);
+  return public._taht_clan_json(cid); end $$;
+create or replace function public.taht_clan_join(p_clan uuid) returns jsonb language plpgsql security definer set search_path=public as
+$$ declare me uuid := public._me(); k taht_clans; begin
+  if not exists(select 1 from player_profiles where id=me) then raise exception 'Önce kullanıcı adı seç'; end if;
+  if exists(select 1 from taht_clan_members where user_id=me) then raise exception 'Zaten bir ailedesin'; end if;
+  select * into k from taht_clans where id=p_clan for update; if not found then raise exception 'Aile bulunamadı'; end if;
+  if not k.open then raise exception 'Bu aile yeni üye almıyor'; end if;
+  if public._blocked(me,k.leader_id) then raise exception 'Bu aileye katılamazsın'; end if;
+  if (select count(*) from taht_clan_members where clan_id=k.id)>=20 then raise exception 'Aile dolu (20 kişi)'; end if;
+  insert into taht_clan_members(user_id,clan_id) values(me,k.id);
+  return public._taht_clan_json(k.id); end $$;
+create or replace function public.taht_clan_leave() returns void language plpgsql security definer set search_path=public as
+$$ declare me uuid := public._me(); c uuid; nxt uuid; begin
+  delete from taht_clan_members where user_id=me returning clan_id into c; if c is null then return; end if;
+  if (select leader_id from taht_clans where id=c)=me then
+    select user_id into nxt from taht_clan_members where clan_id=c order by joined_at limit 1;
+    if nxt is null then delete from taht_clans where id=c; else update taht_clans set leader_id=nxt where id=c; end if;
+  end if; end $$;
+create or replace function public.taht_clan_kick(p_user uuid) returns jsonb language plpgsql security definer set search_path=public as
+$$ declare me uuid := public._me(); c uuid; begin
+  select id into c from taht_clans where leader_id=me; if c is null then raise exception 'Sadece aile reisi'; end if;
+  if p_user=me then raise exception 'Kendini atamazsın'; end if;
+  delete from taht_clan_members where user_id=p_user and clan_id=c;
+  return public._taht_clan_json(c); end $$;
+create or replace function public.taht_clan_update(p jsonb) returns jsonb language plpgsql security definer set search_path=public as
+$$ declare me uuid := public._me(); c uuid; begin
+  select id into c from taht_clans where leader_id=me; if c is null then raise exception 'Sadece aile reisi'; end if;
+  update taht_clans set motto=case when p ? 'motto' then left(trim(p->>'motto'),60) else motto end,
+    open=coalesce((p->>'open')::boolean,open) where id=c;
+  return public._taht_clan_json(c); end $$;
+-- district standings: this week's leader (contest) and last week's winner (holds the district)
+create or replace function public.taht_districts() returns jsonb language sql stable security definer set search_path=public as
+$$ select jsonb_agg(jsonb_build_object('id',d,
+     'leader',(select jsonb_build_object('name',k.name,'tag',k.tag,'points',cp.points) from taht_clan_points cp join taht_clans k on k.id=cp.clan_id
+                where cp.district=d and cp.week=public._taht_week() order by cp.points desc, k.created_at limit 1),
+     'owner',(select jsonb_build_object('name',k.name,'tag',k.tag,'points',cp.points) from taht_clan_points cp join taht_clans k on k.id=cp.clan_id
+                where cp.district=d and cp.week=public._taht_week()-7 order by cp.points desc, k.created_at limit 1),
+     'mine',coalesce((select cp.points from taht_clan_points cp join taht_clan_members m on m.clan_id=cp.clan_id
+                where m.user_id=auth.uid() and cp.district=d and cp.week=public._taht_week()),0)) order by i)
+   from unnest(public._taht_districts()) with ordinality as u(d,i) $$;
+
 -- ---------- permissions ----------
-revoke all on public.taht_rooms, public.taht_room_members, public.taht_chat, public.taht_results, public.taht_stats from anon, authenticated;
+revoke all on public.taht_rooms, public.taht_room_members, public.taht_chat, public.taht_results, public.taht_stats, public.taht_clans, public.taht_clan_members, public.taht_clan_points from anon, authenticated;
 grant select on public.taht_rooms, public.taht_room_members, public.taht_chat, public.taht_results, public.taht_stats to authenticated;
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (p.proname like 'taht\_%' or p.proname like '\_taht\_%') loop

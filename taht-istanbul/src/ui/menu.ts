@@ -5,14 +5,17 @@ import { settings, saveSettings, QUALITY_NAMES, Quality } from '../core/settings
 import { audio } from '../audio/audio';
 import { MatchConfig, DEFAULT_CONFIG, TeamConfig, RULES, RuleId } from '../game/game';
 import { mapPicker, pickMap } from './mapPicker';
+import type { OnlineView } from './online';
+import { myCostume, myTomb, myTitle, wallet, saveWallet, OUTFITS, TOMBS, TITLES, PASS, SEASON, owns, buy, claimTier, passTier, itemName } from '../game/cosmetics';
 
+const passClaimable = () => PASS.some((_, i) => i < passTier() && !wallet.claimed.includes(i));
 const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
 export interface MenuCallbacks {
   start(cfg: MatchConfig): void;
   charChanged(id: string, costume: number): void;
   applySettings(): void;
-  online(view: 'create' | 'join' | 'browse' | 'leaderboard' | 'account'): void;
+  online(view: OnlineView): void;
   onlineName(): string | null;
   inRoom(): boolean;
 }
@@ -50,7 +53,7 @@ export class Menu {
     r.append(el('div', 'logo', `<h1 class="goldtext">TAHT<br>İSTANBUL</h1><p>AİLE SAVAŞLARI</p>`));
     const prof = el('div', 'profile panel ui');
     const on = this.cb.onlineName();
-    prof.innerHTML = `<div><div style="font-weight:900">${on ?? (settings.username || 'Misafir')}</div><div style="font-size:10px;opacity:.7">${on ? 'Online hesap · LAST SOUL ile ortak' : 'ID: ' + playerId()}</div></div>`;
+    prof.innerHTML = `<div><div style="font-weight:900">${on ?? (settings.username || 'Misafir')}</div><div style="font-size:10px;opacity:.7">${myTitle() ? `<span style="color:#ffd76a">${myTitle()}</span> · ` : ''}${on ? 'Online hesap · LAST SOUL ile ortak' : 'ID: ' + playerId()}</div><div class="akce">◈ ${wallet.akce} Akçe</div></div>`;
     const acc = this.btn(on ? 'Hesap' : 'Giriş', 'turq', () => this.cb.online('account'));
     acc.style.padding = '6px 10px'; acc.style.fontSize = '11px';
     prof.append(acc);
@@ -82,8 +85,8 @@ export class Menu {
       this.btn(this.cb.inRoom() ? 'Odama Dön' : 'Oda Kur', 'online', () => this.cb.online('create'), 'Online'), this.btn('Odaya Katıl', 'online', () => this.cb.online('join'), 'Online'),
       this.btn('Karakterler', '', () => this.charScreen()), this.btn('Ekipmanlar', '', () => this.itemScreen()),
       this.btn('Antrenman', '', () => this.training()), this.btn('Ayarlar', '', () => this.settingsScreen()),
-      this.btn('Ailem', '', undefined, 'Aşama 5'), this.btn('Bölge Savaşları', '', undefined, 'Aşama 5'),
-      this.btn('Mağaza', '', undefined, 'Aşama 5'), this.btn('Sezon Bileti', '', undefined, 'Aşama 5'),
+      this.btn('Ailem', 'online', () => this.cb.online('clan'), 'Online'), this.btn('Bölge Savaşları', 'online', () => this.cb.online('districts'), 'Online'),
+      this.btn('Mağaza', '', () => this.shopScreen()), this.btn('Sezon Bileti', '', () => this.passScreen(), passClaimable() ? '!' : undefined),
       this.btn('Liderlik Tablosu', '', () => this.cb.online('leaderboard'), 'Online'), this.btn('Nasıl Oynanır', '', () => this.helpScreen()),
     );
     mb.append(sub);
@@ -95,12 +98,67 @@ export class Menu {
     const row = el('div', 'row');
     const idx = CHARACTERS.findIndex((c) => c.id === d.id);
     const go = (k: number) => { settings.selectedChar = CHARACTERS[(idx + k + CHARACTERS.length) % CHARACTERS.length].id; saveSettings(); this.cb.charChanged(settings.selectedChar, settings.costume); this.build(); };
-    row.append(this.btn('◀', '', () => go(-1)), this.btn('Kostüm ' + (settings.costume + 1), 'bordo', () => { settings.costume = (settings.costume + 1) % 2; saveSettings(); this.cb.charChanged(settings.selectedChar, settings.costume); this.build(); }), this.btn('▶', '', () => go(1)));
+    row.append(this.btn('◀', '', () => go(-1)), this.btn(wallet.outfit && owns('outfit:' + wallet.outfit) ? OUTFITS.find((o) => o.id === wallet.outfit)!.name : 'Kostüm ' + (settings.costume + 1), 'bordo', () => this.cycleCostume()), this.btn('▶', '', () => go(1)));
     cc.append(row);
     r.append(cc);
   }
 
   private closeScreen() { this.screen?.remove(); this.screen = null; }
+  /** Kostüm 1 → Kostüm 2 → owned shop outfits → Kostüm 1. */
+  private cycleCostume() {
+    const seq: [number, string][] = [[0, ''], [1, ''], ...OUTFITS.filter((o) => owns('outfit:' + o.id)).map((o) => [0, o.id] as [number, string])];
+    const cur = seq.findIndex(([c, o]) => (wallet.outfit && owns('outfit:' + wallet.outfit) ? o === wallet.outfit : !o && c === settings.costume));
+    const [c, o] = seq[(cur + 1) % seq.length];
+    settings.costume = c; wallet.outfit = o; saveSettings(); saveWallet();
+    this.cb.charChanged(settings.selectedChar, settings.costume); this.build();
+  }
+
+  shopScreen(tab: 'outfit' | 'tomb' | 'title' = 'outfit') {
+    const body = el('div', 'shop');
+    body.append(el('div', 'shophead', `<b class="goldtext">◈ ${wallet.akce} Akçe</b><small>Akçe sadece maç oynayarak kazanılır (bot maçı yarım, online tam). Gerçek parayla satış yok; her şey kozmetik ve bu cihazda saklanır.</small>`));
+    const tabs = el('div', 'seg');
+    for (const [k, lab] of [['outfit', 'Kıyafet'], ['tomb', 'Mezar Taşı'], ['title', 'Unvan']] as const) { const b = el('button', tab === k ? 'on' : '', lab); b.onclick = () => this.shopScreen(k); tabs.append(b); }
+    body.append(tabs);
+    const grid = el('div', 'shopgrid');
+    const msg = el('div', 'netmsg');
+    const list: { id: string; name: string; price: number; pass?: boolean }[] = tab === 'outfit' ? OUTFITS : tab === 'tomb' ? TOMBS : TITLES.filter((t) => t.id !== 'none');
+    const equipped = (id: string) => (tab === 'outfit' ? wallet.outfit === id : tab === 'tomb' ? wallet.tomb === id : wallet.title === id);
+    for (const it of list) {
+      const key = `${tab}:${it.id}`;
+      const card = el('div', 'shopcard' + (equipped(it.id) && owns(key) ? ' on' : ''));
+      let sw = '';
+      if (tab === 'outfit') { const c = (it as typeof OUTFITS[number]).c; sw = `<div class="sw">${['jacket', 'pants', 'shirt', 'accent'].map((k) => `<i style="background:${c[k] ?? '#444'}"></i>`).join('')}</div>`; }
+      if (tab === 'tomb') { const c = (it as typeof TOMBS[number]).color; sw = `<div class="sw"><i style="background:rgb(${c.map((v) => Math.min(255, Math.round(v * 138))).join(',')});width:28px;border-radius:8px 8px 2px 2px"></i></div>`; }
+      card.innerHTML = `${sw}<b>${it.name}</b><small>${it.pass ? 'Sezon Bileti ödülü' : it.price ? `◈ ${it.price}` : 'Ücretsiz'}</small>`;
+      let act: HTMLElement;
+      if (owns(key)) act = this.btn(equipped(it.id) ? (tab === 'title' ? 'Takılı' : 'Kuşanıldı') : (tab === 'title' ? 'Tak' : 'Kuşan'), equipped(it.id) ? 'mini' : 'mini primary', () => {
+        if (tab === 'outfit') wallet.outfit = equipped(it.id) ? '' : it.id; else if (tab === 'tomb') wallet.tomb = it.id; else wallet.title = equipped(it.id) ? 'none' : it.id;
+        saveWallet(); this.cb.charChanged(settings.selectedChar, settings.costume); this.build(); this.shopScreen(tab);
+      });
+      else if (it.pass) act = this.btn('Bilette', 'mini', () => this.passScreen());
+      else act = this.btn('Satın Al', 'mini turq', () => { const e = buy(key); if (e) { msg.textContent = e; msg.className = 'netmsg bad'; } else { audio.play('pickup'); this.build(); this.shopScreen(tab); } });
+      card.append(act); grid.append(card);
+    }
+    body.append(grid, msg);
+    this.openScreen('Mağaza', body);
+  }
+
+  passScreen() {
+    const body = el('div', 'shop');
+    const tier = passTier(), into = wallet.sxp % SEASON.perTier;
+    body.append(el('div', 'shophead', `<b class="goldtext">${SEASON.name}</b><small>Kademe ${tier}/${PASS.length} · ${tier >= PASS.length ? 'tamamlandı' : `sonraki kademeye ${SEASON.perTier - into} Sezon XP`}. Bütün kademeler ücretsiz — ücretli bilet yok. Sezon XP maç oynayarak kazanılır.</small><div class="pbar"><i style="width:${tier >= PASS.length ? 100 : into}%"></i></div>`));
+    const grid = el('div', 'passgrid');
+    PASS.forEach((r, i) => {
+      const open = i < tier, got = wallet.claimed.includes(i);
+      const c = el('div', 'tier' + (open ? ' open' : '') + (got ? ' got' : ''), `<span>${i + 1}</span><b>${'akce' in r ? `◈ ${r.akce} Akçe` : itemName(r.item)}</b>`);
+      if (open && !got) c.append(this.btn('Al', 'mini primary', () => { claimTier(i); audio.play('pickup'); this.build(); this.passScreen(); }));
+      else c.append(el('small', '', got ? '✓ alındı' : 'kilitli'));
+      grid.append(c);
+    });
+    body.append(grid);
+    this.openScreen('Sezon Bileti', body);
+  }
+
   private openScreen(title: string, body: HTMLElement, footer: HTMLElement[] = []) {
     this.closeScreen();
     const s = el('div', 'screen');
@@ -124,11 +182,11 @@ export class Menu {
   private quickPlay() {
     const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
     const theirs = this.randomChars(3, mine);
-    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), mode: 'bot', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: theirs, bot: true, difficulty: 1 }] });
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), mode: 'bot', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: myCostume(settings.costume), tomb: myTomb() }, { charIds: theirs, bot: true, difficulty: 1 }] });
   }
   private training() {
     const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
-    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), unlimitedJet: true, mode: 'training', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: this.randomChars(3, mine), bot: true, difficulty: 0 }] });
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), unlimitedJet: true, mode: 'training', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: myCostume(settings.costume), tomb: myTomb() }, { charIds: this.randomChars(3, mine), bot: true, difficulty: 0 }] });
   }
   private devTimes(): Partial<MatchConfig> { return settings.devMode ? { matchTime: 60, waterTime: 60 } : {}; }
 
@@ -203,7 +261,7 @@ export class Menu {
     };
     render();
     this.openScreen(mode === 'local' ? 'Aynı Cihazda Maç' : 'Özel Maç', body, [this.btn('Başlat', 'primary', () => {
-      const teams: TeamConfig[] = st.teams.slice(0, st.n).map((t, i) => ({ charIds: t.chars, bot: t.bot, difficulty: t.diff, costume: i === 0 ? settings.costume : i % 2 }));
+      const teams: TeamConfig[] = st.teams.slice(0, st.n).map((t, i) => ({ charIds: t.chars, bot: t.bot, difficulty: t.diff, costume: i === 0 ? myCostume(settings.costume) : i % 2, tomb: i === 0 ? myTomb() : 0 }));
       if (!teams.some((t) => !t.bot)) teams[0].bot = false;
       this.closeScreen();
       this.cb.start({ ...DEFAULT_CONFIG, mode: mode === 'local' ? 'local' : 'bot', teams, map: pickMap(st.map), rules: st.rules, turnTime: st.turn, matchTime: st.match * 60, waterTime: st.water * 60, hp: st.hp, gravity: st.grav, wind: st.wind, items: st.items, unlimitedJet: st.jet });

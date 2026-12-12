@@ -1,3 +1,4 @@
+import { OUTFITS } from './cosmetics';
 import * as THREE from 'three';
 import { CharDef } from './characters';
 import { canvasTexture } from '../render/textures';
@@ -90,7 +91,7 @@ export class CharacterModel {
   private allMats: THREE.Material[] = [];
 
   constructor(readonly def: CharDef, costume = 0, readonly familyColor = '#ffffff') {
-    const d = def, c = d.costumes[costume % d.costumes.length];
+    const d = def, c = costume >= 100 ? { ...d.costumes[0], ...OUTFITS[(costume - 100) % OUTFITS.length].c } as CharDef['costumes'][number] : d.costumes[costume % d.costumes.length];
     this.hipH = d.leg + 0.08;
     this.root.add(this.body);
     this.body.position.y = this.hipH;

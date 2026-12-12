@@ -274,3 +274,27 @@ table.lb tr.me td{color:#fff0b0;font-weight:900}
 .mapcard small { font-size: 10px; opacity: .9; line-height: 1.25; }
 .mapcard.on { border-color: #ffcf6a; box-shadow: 0 0 0 2px rgba(255,207,106,.35), 0 4px 18px rgba(0,0,0,.4); }
 @media (max-height: 500px) { .mapgrid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 5px; } .mapcard { min-height: 48px; padding: 6px; } .mapcard small { display: none; } }
+
+/* economy: shop + season pass */
+.profile .akce { font-size: 11px; color: #ffd76a; font-weight: 800; margin-top: 2px; }
+.shop .shophead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.shop .shophead small { opacity: .75; font-size: 11px; line-height: 1.35; }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.shopcard { background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.1); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.shopcard.on { border-color: #ffcf6a; background: rgba(255,207,106,.08); }
+.shopcard b { font-size: 13px; } .shopcard small { opacity: .75; font-size: 11px; }
+.shopcard .sw { display: flex; gap: 3px; } .shopcard .sw i { display: block; width: 18px; height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,.25); }
+.pbar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 4px; }
+.pbar i { display: block; height: 100%; background: linear-gradient(90deg, #d4a83a, #ffe08a); }
+.passgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 7px; }
+.tier { position: relative; border-radius: 10px; padding: 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); display: flex; flex-direction: column; gap: 5px; opacity: .55; min-height: 74px; }
+.tier.open { opacity: 1; border-color: #ffcf6a; } .tier.got { opacity: .8; border-color: #30e0d8; }
+.tier span { position: absolute; top: 4px; right: 7px; font-size: 10px; opacity: .7; }
+.tier b { font-size: 11.5px; line-height: 1.25; padding-right: 14px; } .tier small { font-size: 10px; opacity: .8; }
+.result .reward { margin: 4px 0 8px; }
+/* families + district wars */
+.clanhead { margin-bottom: 8px; } .clanhead h3 { margin: 0 0 2px; } .clanhead small { opacity: .75; } .clanhead div { font-size: 12px; margin-top: 4px; }
+.distgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; margin-top: 8px; }
+.dist { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 9px; display: flex; flex-direction: column; gap: 3px; }
+.dist b { font-size: 13px; } .dist small { font-size: 10.5px; opacity: .85; } .dist .gold { color: #ffd76a; font-weight: 800; }
+@media (max-height: 500px) { .shopgrid, .passgrid, .distgrid { gap: 5px; } .shopcard, .tier, .dist { padding: 6px; } }
