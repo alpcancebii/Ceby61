@@ -1,5 +1,6 @@
 import { settings } from '../core/settings';
 import { RNG } from '../core/rng';
+import { loadCustomTrack, saveCustomTrack, clearCustomTrack } from './musicStore';
 
 type MusicMode = 'off' | 'menu' | 'battle' | 'tense' | 'victory' | 'defeat';
 
@@ -25,10 +26,44 @@ class AudioEngine {
   paused = false;
 
   // ---- file music (menu.mp3 / match-ambient.mp3); falls back to the procedural score when missing
-  private tracks: Record<string, { url: string; buf: AudioBuffer | null; state: 'idle' | 'loading' | 'ready' | 'failed' }> = {
-    menu: { url: 'audio/menu.mp3', buf: null, state: 'idle' },
-    match: { url: 'audio/match-ambient.mp3', buf: null, state: 'idle' },
+  private tracks: Record<string, { url: string; buf: AudioBuffer | null; state: 'idle' | 'loading' | 'ready' | 'failed'; custom: string | null }> = {
+    menu: { url: 'audio/menu.mp3', buf: null, state: 'idle', custom: null },
+    match: { url: 'audio/match-ambient.mp3', buf: null, state: 'idle', custom: null },
   };
+  /** Name of the device file chosen for a slot ('menu' | 'match'), or null when the bundled/synth music is used. */
+  trackInfo(key: string) { const t = this.tracks[key]; return { custom: t.custom, state: t.state }; }
+  private decode(ab: ArrayBuffer): Promise<AudioBuffer> {
+    const ctx = this.ctx!;
+    return new Promise<AudioBuffer>((res, rej) => {
+      // callback form for older Safari, promise form elsewhere
+      const pr = ctx.decodeAudioData(ab, res, rej) as unknown as Promise<AudioBuffer> | undefined;
+      if (pr && typeof pr.then === 'function') pr.then(res, rej);
+    });
+  }
+  /** Player picked a music file from their device: decode, keep it in IndexedDB, play it now. */
+  async setCustomTrack(key: string, file: File): Promise<boolean> {
+    this.unlock();
+    if (!this.ctx) return false;
+    const ab = await file.arrayBuffer();
+    let buf: AudioBuffer;
+    try { buf = await this.decode(ab.slice(0)); } catch { return false; }
+    await saveCustomTrack(key, ab, file.name);
+    const tr = this.tracks[key];
+    tr.buf = buf; tr.state = 'ready'; tr.custom = file.name;
+    this.restartFileMusic();
+    return true;
+  }
+  async resetCustomTrack(key: string) {
+    await clearCustomTrack(key);
+    const tr = this.tracks[key];
+    tr.custom = null; tr.buf = null; tr.state = 'idle';
+    this.loadTrack(key);
+    this.restartFileMusic();
+  }
+  private restartFileMusic() {
+    if (this.filePlayer) { const k = this.filePlayer.key; this.filePlayer.key = '_' + k; }
+    this.refreshFileMusic();
+  }
   private filePlayer: { key: string; src: AudioBufferSourceNode; g: GainNode } | null = null;
 
   /** Call from every user gesture until the context runs (iOS Safari needs a touch to start audio). */
@@ -75,18 +110,19 @@ class AudioEngine {
   }
 
   private loadTrack(key: string) {
-    const tr = this.tracks[key]; const ctx = this.ctx;
-    if (!ctx || tr.state !== 'idle') return;
+    const tr = this.tracks[key];
+    if (!this.ctx || tr.state !== 'idle') return;
     tr.state = 'loading';
-    fetch(tr.url)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
-      .then((ab) => new Promise<AudioBuffer>((res, rej) => {
-        // callback form for older Safari, promise form elsewhere
-        const pr = ctx.decodeAudioData(ab, res, rej) as unknown as Promise<AudioBuffer> | undefined;
-        if (pr && typeof pr.then === 'function') pr.then(res, rej);
-      }))
-      .then((buf) => { tr.buf = buf; tr.state = 'ready'; this.refreshFileMusic(); })
-      .catch(() => { tr.state = 'failed'; this.refreshFileMusic(); });
+    // 1) a file the player chose on this device, 2) the bundled mp3, 3) procedural fallback
+    loadCustomTrack(key)
+      .then(async (c) => {
+        if (c) { try { const buf = await this.decode(c.data.slice(0)); tr.custom = c.name; return buf; } catch { /* fall through */ } }
+        const r = await fetch(tr.url);
+        if (!r.ok) throw new Error(String(r.status));
+        return this.decode(await r.arrayBuffer());
+      })
+      .then((buf) => { if (tr.state !== 'loading') return; tr.buf = buf; tr.state = 'ready'; this.refreshFileMusic(); })
+      .catch(() => { if (tr.state !== 'loading') return; tr.state = 'failed'; this.refreshFileMusic(); });
   }
   private wantedTrack(): string | null {
     const m = this.mode;

@@ -10,8 +10,7 @@ import { audio } from './audio';
  * hit picks one of several slightly detuned variants, so it never sounds like a loop.
  *
  * Timeline (seconds left in the turn):
- *   30-15  one tick per second, normal level
- *   15-10  a bit louder, a faint low tension drone fades in
+ *   30-10  silent (ticking starts with 10 s left)
  *   10-5   two beats per second
  *    5-1   fast ticking (three per second) + soft heartbeat every second
  *    0     one heavy mechanical strike, then silence (turn passes)
@@ -180,7 +179,7 @@ export class TurnClock {
       // new turn: back to normal speed, heartbeat reset, nothing carried over
       this.stop();
       this.turnId = inp.turnId; this.beat = 0; this.struck = false;
-      this.nextB = this.below(inp.turnLeft + 1e-3);
+      this.nextB = Math.min(this.below(inp.turnLeft + 1e-3), 10); // ticking starts with 10 s left
     }
     if (!inp.counting) {
       // action used / retreat / resolve: the move clock goes quiet (strike only on time-out, scheduled below)
@@ -217,7 +216,7 @@ export class TurnClock {
       this.nextB = this.below(b);
       if (this.nextB < 0) this.nextB = 0;
     }
-    this.setDrone(tl <= 15 ? (tl > 10 ? 0.05 : tl > 5 ? 0.08 : 0.11) : 0);
+    this.setDrone(tl <= 10 ? (tl > 5 ? 0.07 : 0.11) : 0);
   }
 }
 

@@ -244,6 +244,30 @@ export class Menu {
     row('FPS hedefi', seg([['30', 30], ['60', 60]], () => settings.fps, (v) => (settings.fps = v as 30 | 60)));
     row('Dinamik çözünürlük', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.dynamicRes ? 1 : 0), (v) => (settings.dynamicRes = !!v)));
     row('Kamera sarsıntısı', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.shake ? 1 : 0), (v) => (settings.shake = !!v)));
+    // music from the player's own device (kept in this browser, plays every visit)
+    const musicPick = (key: 'menu' | 'match') => {
+      const w = el('div', 'pick');
+      const input = document.createElement('input'); input.type = 'file'; input.accept = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg'; input.style.display = 'none';
+      const name = el('small', '', '');
+      const choose = this.btn('Dosya seç', '', () => input.click());
+      const reset = this.btn('Varsayılan', 'bordo', async () => { await audio.resetCustomTrack(key); draw(); });
+      const draw = () => {
+        const inf = audio.trackInfo(key);
+        name.textContent = inf.custom ? inf.custom : 'Oyunun müziği';
+        reset.style.display = inf.custom ? '' : 'none';
+      };
+      input.onchange = async () => {
+        const f = input.files && input.files[0]; if (!f) return;
+        name.textContent = 'Yükleniyor…';
+        const ok = await audio.setCustomTrack(key, f);
+        if (!ok) name.textContent = 'Bu dosya çalınamadı';
+        else draw();
+        input.value = '';
+      };
+      draw(); w.append(name, choose, reset, input); return w;
+    };
+    row('Menü müziği', musicPick('menu'));
+    row('Maç müziği', musicPick('match'));
     row('Arka plan müziği', slider(() => settings.music, (v) => (settings.music = v)));
     row('Saat sesi', slider(() => settings.clock, (v) => (settings.clock = v)));
     row('Kalp atışı', slider(() => settings.heart, (v) => (settings.heart = v)));
