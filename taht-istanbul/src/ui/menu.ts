@@ -11,6 +11,9 @@ export interface MenuCallbacks {
   start(cfg: MatchConfig): void;
   charChanged(id: string, costume: number): void;
   applySettings(): void;
+  online(view: 'create' | 'join' | 'browse' | 'leaderboard' | 'account'): void;
+  onlineName(): string | null;
+  inRoom(): boolean;
 }
 
 function playerId(): string {
@@ -29,6 +32,8 @@ export class Menu {
   }
   show() { this.root.classList.remove('hidden'); }
   hide() { this.root.classList.add('hidden'); this.closeScreen(); }
+  /** Rebuild (e.g. after signing in online). */
+  refresh() { this.build(); }
 
   private btn(label: string, cls: string, fn?: () => void, badge?: string) {
     const b = el('button', 'btn ui ' + cls, label);
@@ -43,7 +48,11 @@ export class Menu {
     r.innerHTML = '';
     r.append(el('div', 'logo', `<h1 class="goldtext">TAHT<br>İSTANBUL</h1><p>AİLE SAVAŞLARI</p>`));
     const prof = el('div', 'profile panel ui');
-    prof.innerHTML = `<div><div style="font-weight:900">${settings.username || 'Misafir'}</div><div style="font-size:10px;opacity:.7">ID: ${playerId()}</div></div>`;
+    const on = this.cb.onlineName();
+    prof.innerHTML = `<div><div style="font-weight:900">${on ?? (settings.username || 'Misafir')}</div><div style="font-size:10px;opacity:.7">${on ? 'Online hesap · LAST SOUL ile ortak' : 'ID: ' + playerId()}</div></div>`;
+    const acc = this.btn(on ? 'Hesap' : 'Giriş', 'turq', () => this.cb.online('account'));
+    acc.style.padding = '6px 10px'; acc.style.fontSize = '11px';
+    prof.append(acc);
     const edit = this.btn('Ad', 'bordo', () => {
       const body = el('div');
       const inp = document.createElement('input');
@@ -69,12 +78,12 @@ export class Menu {
     );
     const sub = el('div', 'subgrid');
     sub.append(
-      this.btn('Oda Kur', '', undefined, 'Aşama 4'), this.btn('Odaya Katıl', '', undefined, 'Aşama 4'),
+      this.btn(this.cb.inRoom() ? 'Odama Dön' : 'Oda Kur', 'online', () => this.cb.online('create'), 'Online'), this.btn('Odaya Katıl', 'online', () => this.cb.online('join'), 'Online'),
       this.btn('Karakterler', '', () => this.charScreen()), this.btn('Ekipmanlar', '', () => this.itemScreen()),
       this.btn('Antrenman', '', () => this.training()), this.btn('Ayarlar', '', () => this.settingsScreen()),
       this.btn('Ailem', '', undefined, 'Aşama 5'), this.btn('Bölge Savaşları', '', undefined, 'Aşama 5'),
       this.btn('Mağaza', '', undefined, 'Aşama 5'), this.btn('Sezon Bileti', '', undefined, 'Aşama 5'),
-      this.btn('Liderlik Tablosu', '', undefined, 'Aşama 4'), this.btn('Nasıl Oynanır', '', () => this.helpScreen()),
+      this.btn('Liderlik Tablosu', '', () => this.cb.online('leaderboard'), 'Online'), this.btn('Nasıl Oynanır', '', () => this.helpScreen()),
     );
     mb.append(sub);
     r.append(mb);

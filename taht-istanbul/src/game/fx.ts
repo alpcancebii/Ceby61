@@ -7,6 +7,7 @@ const std = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStan
 
 export function makeFx(kind: string): THREE.Object3D {
   const g = new THREE.Group();
+  g.userData.fx = kind; // lets online clients rebuild the same visual
   switch (kind) {
     case 'energy': {
       g.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), glowMat([1.5, 3.2, 3.6])));

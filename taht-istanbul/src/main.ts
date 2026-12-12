@@ -7,6 +7,9 @@ import { Game, MatchConfig, GameResult } from './game/game';
 import { Hud } from './ui/hud';
 import { Menu } from './ui/menu';
 import { MenuScene } from './ui/menuScene';
+import { Online } from './ui/online';
+import { NetHost, NetClient, MatchPlan } from './net/sync';
+import { NetChannel, LocalChannel } from './net/channel';
 
 const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
@@ -24,6 +27,12 @@ class App {
   private pauseEl: HTMLElement | null = null;
   private resultEl: HTMLElement | null = null;
   state: 'menu' | 'game' = 'menu';
+  private net: NetHost | NetClient | null = null;
+  private plan: MatchPlan | null = null;
+  private myUid = '';
+  private online: Online;
+  private bgTimer: number | undefined;
+  private lostEl: HTMLElement | null = null;
 
   constructor() {
     this.canvas.id = 'gl';
@@ -36,13 +45,26 @@ class App {
       start: (cfg) => this.startMatch(cfg),
       charChanged: (id, c) => this.menuScene.setCharacter(id, c),
       applySettings: () => { audio.applyVolumes(); },
+      online: (v) => this.online.open(v),
+      onlineName: () => (this.online?.me ? '@' + this.online.me.username : null),
+      inRoom: () => !!this.online?.room,
+    });
+    this.online = new Online({
+      startNet: (plan, ch, uid) => this.startNet(plan, ch, uid),
+      inMatch: () => this.state === 'game' && !!this.net,
+      onProfile: () => this.menu.refresh(),
     });
     document.body.append(this.menu.root);
     const rot = el('div', '', '<div class="phone"></div><h2 class="goldtext serif">Telefonu yatay çevir</h2><p>TAHT İSTANBUL yatay ekranda oynanır.</p>');
     rot.id = 'rotate'; document.body.append(rot);
     window.addEventListener('resize', () => this.onResize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.onResize(), 300));
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.game.paused && this.game.phase !== 'over') this.togglePause(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.game && !this.net && !this.game.paused && this.game.phase !== 'over') this.togglePause(true);
+      // an online host keeps the match running (slowly) while its tab is in the background
+      clearInterval(this.bgTimer);
+      if (document.hidden && this.net instanceof NetHost) this.bgTimer = window.setInterval(() => { const g = this.game; if (g && this.net instanceof NetHost) { g.update(0.1); this.net.tick(0.1); } }, 100);
+    });
     // iOS Safari only starts/resumes audio inside a user gesture: keep trying on every gesture until it runs
     const unlock = () => {
       audio.unlock();
@@ -59,6 +81,47 @@ class App {
     requestAnimationFrame((t) => this.loop(t));
     (window as any).__taht = this; // test hook
     (window as any).__audio = { audio, turnClock };
+    // developer self-test of the online sync without a server: two tabs with ?nettest=host and ?nettest=client
+    const nt = new URLSearchParams(location.search).get('nettest');
+    if (nt === 'host' || nt === 'client') setTimeout(() => this.netSelfTest(nt), 200);
+  }
+
+  private netSelfTest(role: 'host' | 'client') {
+    const uid = role === 'host' ? 'test-host' : 'test-client';
+    const seed = +(new URLSearchParams(location.search).get('seed') || 4242);
+    const plan: MatchPlan = {
+      roomId: 'selftest', matchNo: 1, seed, hostUid: 'test-host',
+      seats: [{ uid: 'test-host', name: 'Ev', team: 0 }, { uid: 'test-client', name: 'Misafir', team: 1 }],
+      config: { mode: 'online', seed, turnTime: 30, matchTime: 600, waterTime: 300, hp: 100, gravity: 1, wind: true, items: true, unlimitedJet: false,
+        teams: [{ charIds: ['reis', 'bacanak', 'sosyetik'], bot: false, difficulty: 1, name: 'Turkuaz Aile · @Ev' }, { charIds: ['kuzen', 'teyze', 'gelin'], bot: false, difficulty: 1, costume: 1, name: 'Bordo Aile · @Misafir' }] },
+    };
+    this.startNet(plan, new LocalChannel('selftest', uid), uid);
+  }
+
+  /** Online match: the room leader hosts the simulation, everyone else mirrors it. */
+  startNet(plan: MatchPlan, ch: NetChannel, uid: string) {
+    this.plan = plan; this.myUid = uid;
+    this.startMatch(plan.config, () => {
+      const g = this.game!;
+      if (plan.hostUid === uid) this.net = new NetHost(g, ch, plan);
+      else {
+        const c = new NetClient(g, ch, plan, uid);
+        c.onHostLost = () => this.showHostLost();
+        this.net = c;
+      }
+    });
+  }
+  private showHostLost() {
+    if (this.lostEl || !this.game) return;
+    const ov = el('div', 'netlost', '<b>Ev sahibinin bağlantısı koptu</b><small>Yeniden bağlanması bekleniyor…</small>');
+    const b = el('button', 'btn bordo', 'Maçtan çık'); b.onclick = () => this.leaveOnline();
+    ov.append(b);
+    document.body.append(ov);
+    this.lostEl = ov;
+  }
+  private leaveOnline() {
+    this.toMenu();
+    if (this.online.room) this.online.backToLobby();
   }
 
   private onResize() {
@@ -67,7 +130,7 @@ class App {
     if (this.game) { this.game.rig.cam.aspect = innerWidth / innerHeight; this.game.rig.cam.updateProjectionMatrix(); }
   }
 
-  startMatch(cfg: MatchConfig) {
+  startMatch(cfg: MatchConfig, attach?: () => void) {
     this.endMatch();
     this.lastCfg = cfg;
     this.menu.hide();
@@ -84,7 +147,9 @@ class App {
         suddenDeath: () => this.hud?.suddenDeath(),
       };
       this.game = new Game(cfg, ev);
+      attach?.();
       this.hud = new Hud(this.game, { pause: () => this.togglePause() });
+      if (cfg.mode === 'online') this.hud.root.classList.add('online');
       document.body.append(this.hud.root);
       this.renderer.setupComposer(this.game.scene, this.game.rig.cam);
       this.onResize();
@@ -96,6 +161,9 @@ class App {
 
   endMatch() {
     turnClock.stop(); audio.setSuddenDeathAmbience(false);
+    clearInterval(this.bgTimer);
+    this.net?.close(); this.net = null;
+    this.lostEl?.remove(); this.lostEl = null;
     this.pauseEl?.remove(); this.pauseEl = null;
     this.resultEl?.remove(); this.resultEl = null;
     this.hud?.dispose(); this.hud = null;
@@ -113,6 +181,7 @@ class App {
 
   togglePause(force?: boolean) {
     const g = this.game; if (!g || g.phase === 'over') return;
+    if (this.net) { this.onlineMenu(); return; }
     const p = force ?? !g.paused;
     g.paused = p;
     audio.setPaused(p);
@@ -146,6 +215,24 @@ class App {
     this.pauseEl = ov;
   }
 
+  /** Online matches can't be paused (others keep playing): a small menu instead. */
+  private onlineMenu() {
+    if (this.pauseEl) { this.pauseEl.remove(); this.pauseEl = null; return; }
+    const ov = el('div', 'screen');
+    const panel = el('div', 'panel'); panel.style.width = 'min(440px,92vw)';
+    const host = this.net instanceof NetHost;
+    panel.append(el('h2', 'goldtext', 'Online Maç'), el('p', '', `<small>Online maç duraklatılamaz; diğer oyuncular oynamaya devam eder.${host ? ' Bu cihaz ev sahibi: çıkarsan maç herkes için biter.' : ''}</small>`));
+    const col = el('div', ''); col.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    const b = (t: string, cls: string, fn: () => void) => { const x = el('button', 'btn ' + cls, t); x.onclick = () => { audio.unlock(); fn(); }; return x; };
+    col.append(
+      b('Oyuna Dön', 'primary', () => { this.pauseEl?.remove(); this.pauseEl = null; }),
+      b('Ayarlar', '', () => this.menu.settingsScreen()),
+      b('Maçtan Ayrıl', 'bordo', () => this.leaveOnline()),
+    );
+    panel.append(col); ov.append(panel); document.body.append(ov);
+    this.pauseEl = ov;
+  }
+
   private showResult(r: GameResult) {
     const g = this.game; if (!g) return;
     const ov = el('div', 'screen');
@@ -157,12 +244,17 @@ class App {
     const stats = el('div', 'stats');
     for (const t of g.teams) {
       const alive = t.fighters.filter((f) => f.alive);
-      stats.append(el('div', 'fam', `<h4 style="color:${t.color}">${t.name}${t.bot ? ' (Bot)' : ''}</h4><small>Hayatta: ${alive.length}/3 · Toplam can: ${alive.reduce((s, f) => s + f.hp, 0)}</small><br><small>${t.fighters.map((f) => `${f.def.name}${f.alive ? '' : ' ✝'}`).join(', ')}</small>`));
+      stats.append(el('div', 'fam', `<h4 style="color:${t.color}">${t.name}${t.bot ? ' (Bot)' : ''}</h4><small>Hayatta: ${alive.length}/${t.fighters.length} · Toplam can: ${alive.reduce((s, f) => s + f.hp, 0)}</small><br><small>${t.fighters.map((f) => `${f.def.name}${f.alive ? '' : ' ✝'}`).join(', ')}</small>`));
     }
     p.append(stats, el('p', '', `<small>Süre: ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, '0')} · Tur: ${g.turnNo}</small>`));
     const f = el('div', 'footer');
     const b = (t: string, cls: string, fn: () => void) => { const x = el('button', 'btn ' + cls, t); x.onclick = () => { audio.unlock(); audio.play('ui'); fn(); }; return x; };
-    f.append(b('Rövanş', 'primary', () => this.startMatch(this.lastCfg!)), b('Ana Menü', 'bordo', () => this.toMenu()));
+    if (this.net && this.plan) {
+      const my = this.plan.seats.find((s) => s.uid === this.myUid);
+      const winUid = r.winner !== null ? this.plan.seats.find((s) => s.team === r.winner)?.uid ?? null : null;
+      if (my && this.plan.roomId !== 'selftest') this.online.report(winUid, r.draw, g.kills(my.team), g.teamDamage[my.team] || 0);
+      f.append(b('Lobiye Dön', 'primary', () => this.leaveOnline()));
+    } else f.append(b('Rövanş', 'primary', () => this.startMatch(this.lastCfg!)), b('Ana Menü', 'bordo', () => this.toMenu()));
     p.append(f);
     ov.append(p);
     document.body.append(ov);
@@ -181,12 +273,14 @@ class App {
       if (!this.hud.inventoryOpen) g.setInput(this.hud.controls());
       else g.setInput({ mx: 0, my: 0, run: false, jump: false, flip: false, jet: false });
       g.update(dt);
+      if (this.net instanceof NetHost) this.net.tick(dt);
+      else if (this.net instanceof NetClient) { this.net.tick(dt); if (!this.net.hostLost && this.lostEl) { this.lostEl.remove(); this.lostEl = null; } }
       // move clock: independent of the music, follows the 30 s turn timer
       if (g.phase === 'over') turnClock.stop();
       else turnClock.update({ counting: g.phase === 'turn' && !g.paused, turnLeft: g.turnLeft, turnId: g.turnNo });
       // jetpack auto-off once landed
       const a = g.active;
-      if (a && a.jetOn && a.onGround && !a.thrusting) { (a as any)._landT = ((a as any)._landT || 0) + dt; if ((a as any)._landT > 0.6) { a.jetOn = false; (a as any)._landT = 0; } } else if (a) (a as any)._landT = 0;
+      if (g.role !== 'client' && a && a.jetOn && a.onGround && !a.thrusting) { (a as any)._landT = ((a as any)._landT || 0) + dt; if ((a as any)._landT > 0.6) { a.jetOn = false; (a as any)._landT = 0; } } else if (a) (a as any)._landT = 0;
       g.frame(g.paused ? 0 : dt);
       this.hud.update(dt);
       this.renderer.render(g.scene, g.rig.cam);

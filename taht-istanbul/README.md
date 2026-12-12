@@ -32,3 +32,35 @@ Fizik: Rapier yerine özel ızgara fiziği kullanıldı — yıkılabilir arazid
 - Su yükselme aşamasında uzak siren, su sesi ve alçak gerilim tonu.
 - Varsayılan seviyeler: müzik %15, saat %30, kalp %20, konuşma %85, efekt %100 (Ayarlar'dan ayrı ayrı).
 - iPhone Safari: ses motoru ilk dokunuşta başlatılır; sekmeye dönünce bir sonraki dokunuşta yeniden açılır.
+
+## Online (LAST SOUL ile aynı sistem)
+TAHT İSTANBUL, LAST SOUL'un Supabase projesini kullanır: **hesaplar, kullanıcı adları, arkadaşlar ve engellemeler ortaktır**
+(aynı sitede yayınlanınca LAST SOUL'da giriş yapan TAHT'ta da girişli olur). Odalar, sohbet, sonuçlar ve liderlik tablosu
+ayrı `taht_*` tablolarındadır, LAST SOUL'un oda listesine karışmaz.
+
+**Kurulum (bir kere):** Supabase › SQL Editor › New query › `server/taht.sql` içeriğini yapıştır › Run.
+(Önce LAST SOUL'un `supabase.sql` dosyası çalıştırılmış olmalı; zaten çalışıyorsa tekrar gerekmez. Dosya tekrar çalıştırılabilir.)
+
+**Nasıl çalışır**
+- Giriş/kayıt e-posta + şifre (Supabase Auth). Kayıtta kullanıcı adı alınır.
+- **Oda Kur**: 2–4 oyuncu, görünürlük (sadece kodla / arkadaşlar / herkese açık), hamle süresi, aile başına karakter sayısı.
+  6 haneli oda kodu ve `?oda=KOD` davet bağlantısı paylaşılır. **Odaya Katıl**: kodla ya da açık odalar listesinden.
+- Lobi: oyuncular, hazır durumu, lider (oda kuran) oyuncu çıkarma ve ayarlar, sohbet (hazır cümleler + yazı, küfür filtresi
+  ve hız sınırı sunucuda). Lider bağlantısını 25 sn kaybederse lobide liderlik sıradakine geçer.
+- Maç: **ev sahibi yetkili** model. Oda liderinin cihazı simülasyonu çalıştırır (fizik, botlar, hasar, arazi tahribatı);
+  diğer cihazlar aynı haritayı ortak tohumdan kurar, kendi girdilerini ev sahibine yollar ve ev sahibinin saniyede ~15
+  kez yayınladığı durumu (karakterler, mermiler, efektler, kasalar, saat, su, arazi yamaları, sesler, parçacıklar) gösterir.
+  Arazi 3 saniyede bir bant özetleriyle kontrol edilir; sapma olursa sadece farklı bantlar yeniden gönderilir.
+- Bağlantısı 12 sn kopan oyuncunun ailesini **BOT** (etiketli) oynar; geri gelince kontrol ona döner.
+  Ev sahibinin bağlantısı koparsa diğerlerine uyarı çıkar (maç ev sahibi olmadan devam edemez).
+- Maç sonunda her oyuncu gördüğü sonucu bildirir; sunucu çoğunluğun söylediği kazananı (eşitlikte ev sahibinin) sayar ve
+  istatistikleri (maç, galibiyet, eleme, XP) günceller. **Liderlik Tablosu** sadece online maçları sayar.
+- Online maç duraklatılamaz (diğerleri oynamaya devam eder).
+
+**Sınırlar (dürüstçe):** Supabase'de oyun sunucusu yoktur; fizik ev sahibinin cihazında çalışır, yani sonuçlar sunucuda
+yeniden hesaplanmaz (sadece sınırlanır ve çoğunlukla doğrulanır). Oda kanalı Realtime'ın genel (public) kanalıdır, adı
+tahmin edilemeyen oda kimliğidir. claude.ai önizlemesinde güvenlik kuralları dış bağlantıyı engellediği için online
+orada çalışmaz; oyun bir siteye (ör. LAST SOUL'un yayınlandığı yer) yüklenince çalışır.
+
+**Geliştirici testi (sunucusuz):** aynı tarayıcıda iki sekme: `?nettest=host` ve `?nettest=client` — eşitleme
+BroadcastChannel üzerinden denenir.

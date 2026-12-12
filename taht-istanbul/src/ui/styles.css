@@ -205,3 +205,64 @@ canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-ac
 }
 .vol{display:flex;align-items:center;gap:8px}.vol input{accent-color:var(--gold);width:min(170px,22vw)}.vol b{min-width:38px;text-align:right;font-size:12px;color:var(--gold)}
 .pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.pick small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8;font-size:11px}.pick .btn{padding:5px 10px;font-size:11px}
+
+/* ---------------- online: account, rooms, lobby ---------------- */
+.screen.online .panel{width:min(560px,94vw)}
+.screen.online.lobby .panel{width:min(980px,96vw);max-height:94vh}
+.screen.hidden{display:none}
+.netform{display:flex;flex-direction:column;gap:10px}
+.netform p{margin:0 0 4px}
+.netfields{display:flex;flex-direction:column;gap:8px}
+.netin{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--gold);background:#0c0a24;color:#fff;box-sizing:border-box}
+.netin:focus{outline:none;border-color:#fff0b0}
+.netmsg{min-height:18px;font-size:13px}
+.netmsg.bad{color:#ff8a8a}.netmsg.ok{color:#7affb0}
+.nettabs{display:flex;gap:8px}.nettabs .btn{flex:1;padding:8px}
+.netopt{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.netopt>span{font-weight:800;font-size:13px}
+.netopt .seg{min-width:62%}
+.netopt .seg .btn{border:0;border-radius:0;padding:7px 4px;font-size:12px;box-shadow:none;flex:1}
+.netlist{display:flex;flex-direction:column;gap:8px}
+.netrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(232,192,96,.35)}
+.netrow small{display:block;opacity:.75}
+.netrow .btn{padding:8px 16px}
+table.lb{width:100%;border-collapse:collapse;font-size:13px}
+table.lb th{text-align:left;color:var(--gold);font-size:11px;padding:4px 6px;border-bottom:1px solid rgba(232,192,96,.4)}
+table.lb td{padding:6px;border-bottom:1px solid rgba(255,255,255,.06)}
+table.lb tr.me td{color:#fff0b0;font-weight:900}
+.btn.mini{padding:5px 10px;font-size:11px;border-radius:10px}
+.btn.online{border-color:var(--turq)}
+.lobbyhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lobbyhead h2{margin:0}
+.lobbyhead .code{padding:8px 14px;font-size:13px}
+.lobbyhead .code b{letter-spacing:4px;font-size:18px;color:#fff0b0}
+.lobbysub{font-size:12px;opacity:.85;margin:6px 0 10px}
+.lobbysub .ok{color:#7affb0}.lobbysub .bad{color:#ffb070}
+.lobbygrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;flex:1;overflow:hidden}
+.members{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.member{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(232,192,96,.3)}
+.member>i{width:14px;height:40px;border-radius:6px;flex:none;background:#333}
+.member>div{flex:1;min-width:0}
+.member small{display:block;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member .tag{font-size:9px;background:var(--gold);color:#2a1606;padding:1px 5px;border-radius:5px;font-weight:900}
+.member .rd{font-size:11px;font-weight:900;color:#ffb070;white-space:nowrap}
+.member .rd.on{color:#7affb0}
+.member.stale{opacity:.55}
+.member.empty{opacity:.45;border-style:dashed}
+.chat{display:flex;flex-direction:column;gap:6px;min-height:0;background:rgba(0,0,0,.25);border-radius:12px;padding:8px}
+.chat .log{flex:1;overflow-y:auto;min-height:90px;max-height:34vh;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.chat .cm b{color:var(--gold)}
+.chat .cm.muted{opacity:.6}
+.chat .quick{display:flex;flex-wrap:wrap;gap:4px}
+.chatrow{display:flex;gap:6px}.chatrow .netin{padding:7px 10px;font-size:14px}
+.lobbymsg{min-height:18px;font-size:13px;color:#ffd08a;opacity:0;transition:opacity .3s}
+.lobbymsg.show{opacity:1}
+.screen.online .footer{flex-wrap:wrap}
+.netlost{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 22px;border-radius:16px;background:rgba(20,8,16,.92);border:2px solid #e0304a;text-align:center}
+@media (max-height:500px){
+  .screen.online.lobby .panel{padding:10px 12px}
+  .lobbyhead h2{font-size:20px}
+  .chat .log{max-height:26vh;min-height:60px}
+  .member{padding:5px 8px}.member>i{height:30px}
+}
+@media (max-width:640px){ .lobbygrid{grid-template-columns:1fr} }

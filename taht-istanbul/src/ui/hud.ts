@@ -375,6 +375,7 @@ export class Hud {
     // hint
     let hint = '';
     if (g.isBotTurn() && g.phase !== 'over') hint = `${g.teams[g.activeTeam].name} düşünüyor…`;
+    else if (!g.controlsTeam(g.activeTeam) && g.phase !== 'over') hint = `Sıra: ${g.teams[g.activeTeam].name} — izle ve bekle`;
     else if (g.phase === 'retreat') hint = 'Kaçış süresi! Güvenli bir yere geç.';
     else if (g.phase === 'turn') {
       if (it.mode === 'target') hint = g.target ? 'Hedef seçildi — aksiyon butonuna bas' : 'Haritada hedefe dokun';

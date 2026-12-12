@@ -20,8 +20,13 @@ export interface TeamConfig { charIds: string[]; bot: boolean; difficulty: numbe
 export interface MatchConfig {
   teams: TeamConfig[];
   turnTime: number; matchTime: number; waterTime: number; hp: number; gravity: number; wind: boolean; items: boolean; unlimitedJet: boolean;
-  mode: 'bot' | 'local' | 'training';
+  mode: 'bot' | 'local' | 'training' | 'online';
+  /** Same seed on every client of an online match → identical spawn layout, first team and winds. */
+  seed?: number;
 }
+/** How this client takes part: 'local' (offline), 'host' (runs the simulation online), 'client' (mirrors the host). */
+export type NetRole = 'local' | 'host' | 'client';
+export interface NetForward { forward(op: string, args: unknown[]): void }
 export const DEFAULT_CONFIG: MatchConfig = { teams: [], turnTime: 30, matchTime: 600, waterTime: 300, hp: 100, gravity: 1, wind: true, items: true, unlimitedJet: false, mode: 'bot' };
 
 export interface Team {
@@ -60,7 +65,7 @@ export class Game implements GameCtx {
   private padObjs: { pad: any; obj: THREE.Object3D }[] = [];
   private platObjs: { p: MovingPlatform; obj: THREE.Object3D }[] = [];
   private tombs: THREE.Object3D[] = [];
-  readonly rng = new RNG((Math.random() * 1e9) | 0);
+  readonly rng: RNG;
   readonly traj = new TrajectoryDots(60);
   private ropeLine: THREE.Mesh;
   private targetMarker: THREE.Group;
@@ -98,8 +103,22 @@ export class Game implements GameCtx {
   private lastDeathThisTurn: Fighter[] = [];
   private accum = 0;
   private devScale = 1;
+  // ---- online
+  role: NetRole = 'local';
+  /** Teams this device controls (null: every non-bot team, i.e. offline hot-seat). */
+  controlTeams: Set<number> | null = null;
+  /** Host: latest input of each remotely-controlled team. */
+  readonly netInputs = new Map<number, Controls>();
+  /** Host: team on whose behalf a remote command is executing. */
+  private cmdTeam: number | null = null;
+  net: NetForward | null = null;
+  /** Damage each team dealt to other teams (results screen / online stats). */
+  teamDamage: number[] = [];
+  /** Enemy fighters each team eliminated. */
+  kills(team: number) { return this.fighters.filter((f) => !f.alive && f.team !== team && f.lastDamageBy === team).length; }
 
   constructor(readonly config: MatchConfig, readonly events: GameEvents) {
+    this.rng = new RNG(config.seed !== undefined ? config.seed >>> 0 : (Math.random() * 1e9) | 0);
     this.scene.fog = new THREE.Fog(0x5a3a7a, 80, 900);
     this.lights = new SceneLights(this.scene);
     this.world = new World(this.scene, settings.quality);
@@ -250,15 +269,41 @@ export class Game implements GameCtx {
     if (this.active) this.active.aiming = false;
   }
 
-  skipTurn() { if (this.phase === 'turn' || this.phase === 'retreat') this.endTurnNow(); }
+  skipTurn() { if (this.fwd('skip')) return; if (!this.controlsTeam(this.activeTeam)) return; if (this.phase === 'turn' || this.phase === 'retreat') this.endTurnNow(); }
 
   // ======================================================================= item use
-  canAct() { return (this.phase === 'turn') && !!this.active && this.active.alive && !this.active.busy && !this.isBotTurn(); }
+  canAct() { return (this.phase === 'turn') && !!this.active && this.active.alive && !this.active.busy && !this.isBotTurn() && this.controlsTeam(this.activeTeam); }
+  /** Whether input on this device may drive the given team right now. */
+  controlsTeam(team: number) { return this.cmdTeam !== null ? this.cmdTeam === team : (this.controlTeams === null || this.controlTeams.has(team)); }
+  /** Online client: send a command to the host instead of executing it. */
+  private fwd(op: string, args: unknown[] = []) {
+    if (this.role !== 'client') return false;
+    if (this.controlsTeam(this.activeTeam) && !this.isBotTurn()) this.net?.forward(op, args);
+    return true;
+  }
+  /** Host: run a command that a remote player sent for their team. */
+  remoteCommand(team: number, op: string, args: any[]) {
+    if (team !== this.activeTeam || this.isBotTurn()) return;
+    this.cmdTeam = team;
+    try {
+      switch (op) {
+        case 'select': this.selectItem(String(args[0])); break;
+        case 'use': this.useItem(String(args[0]), args[1]); break;
+        case 'press': if (typeof args[0] === 'number') this.aimAngle = clamp(args[0], -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05); this.pressAction(); break;
+        case 'release': if (typeof args[0] === 'number') this.aimAngle = clamp(args[0], -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05); this.releaseAction(); break;
+        case 'aim': if (typeof args[0] === 'number') this.aimAngle = clamp(args[0], -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05); if (this.active && (args[1] === 1 || args[1] === -1)) this.active.facing = args[1]; break;
+        case 'target': this.setTarget(+args[0], +args[1]); break;
+        case 'jet': this.toggleJet(); break;
+        case 'skip': this.skipTurn(); break;
+      }
+    } finally { this.cmdTeam = null; }
+  }
   isBotTurn() { return !!this.teams[this.activeTeam]?.bot; }
   ammoOf(key: string, team = this.activeTeam) { return this.teams[team]?.ammo.get(key) ?? 0; }
 
   selectItem(key: string) {
     const it = ITEM(key);
+    if (this.role === 'client') { if (!this.canAct() || !it.implemented || this.ammoOf(key) <= 0) return false; this.fwd('select', [key]); return true; }
     if (!it.implemented || this.ammoOf(key) <= 0) return false;
     if (it.mode === 'toggle' || (it.mode === 'instant' && !it.action)) { return this.useItem(key); }
     this.selected = it; this.target = null; this.power = 0; this.charging = false;
@@ -268,7 +313,9 @@ export class Game implements GameCtx {
 
   /** Execute the selected (or given) item. Returns true on success. */
   useItem(key = this.selected.key, params?: Partial<UseParams>): boolean {
+    if (this.role === 'client') { this.fwd('use', [key, params ?? null]); return true; }
     const f = this.active; if (!f || !f.alive) return false;
+    if (!this.controlsTeam(this.activeTeam) && !this.isBotTurn()) return false;
     if (this.phase !== 'turn' && !(this.phase === 'retreat' && !ITEM(key).action)) return false;
     const it = ITEM(key);
     if (!it.use || this.ammoOf(key) <= 0) return false;
@@ -292,6 +339,7 @@ export class Game implements GameCtx {
     amt = Math.max(1, Math.round(amt));
     f.hp -= amt; f.turnDamage += amt; f.lastHitTime = this.time; f.hurtFlash();
     f.lastDamageBy = info.source ? info.source.team : -1;
+    if (info.source && info.source.team !== f.team) this.teamDamage[info.source.team] = (this.teamDamage[info.source.team] || 0) + amt;
     this.events.damage(f.x, f.y + f.h + 0.6, 0, `-${amt}`, info.kind === 'fall' ? '#ffd0a0' : '#ff4a4a');
     audio.play('hurt', 0.8, f.def.voice);
     if (f.hp <= 0) {
@@ -699,6 +747,7 @@ export class Game implements GameCtx {
   // ======================================================================= input from UI
   setInput(c: Controls) { this.input = c; }
   pressAction() {
+    if (this.fwd('press', [this.aimAngle])) return;
     if (!this.canAct()) {
       if (this.phase === 'retreat' || this.phase === 'turn') { if ((this as any)._detonatable && !(this as any)._detonatable.dead) this.detonate(); }
       return;
@@ -708,22 +757,28 @@ export class Game implements GameCtx {
     else this.useItem();
   }
   releaseAction() {
+    if (this.fwd('release', [this.aimAngle])) return;
     if (this.charging) { this.charging = false; if (this.canAct()) this.useItem(); }
   }
-  aimBy(d: number) { this.aimAngle = clamp(this.aimAngle + d, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05); }
+  aimBy(d: number) { this.aimAngle = clamp(this.aimAngle + d, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05); this.aimTouched = this.time; this.fwd('aim', [this.aimAngle, this.active?.facing ?? 0]); }
+  /** Client: time the local player last moved the aim (snapshots don't override it for a moment). */
+  aimTouched = -10;
   /** Point aim toward a world position (touch-drag / mouse). */
   aimAt(wx: number, wy: number) {
     const f = this.active; if (!f) return;
     const dx = wx - f.x, dy = wy - (f.y + 1.0);
     if (Math.abs(dx) > 0.15) f.facing = dx > 0 ? 1 : -1;
     this.aimAngle = clamp(Math.atan2(dy, Math.abs(dx)), -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
+    this.aimTouched = this.time;
+    this.fwd('aim', [this.aimAngle, f.facing]);
   }
-  setTarget(wx: number, wy: number) { this.target = [wx, wy]; audio.play('click'); }
-  toggleJet() { if (this.canAct() || this.phase === 'retreat') this.useItem('jetpack'); }
+  setTarget(wx: number, wy: number) { if (this.fwd('target', [wx, wy])) { this.target = [wx, wy]; audio.play('click'); return; } this.target = [wx, wy]; audio.play('click'); }
+  toggleJet() { if (this.fwd('jet')) return; if (this.canAct() || (this.phase === 'retreat' && this.controlsTeam(this.activeTeam))) this.useItem('jetpack'); }
 
   // ======================================================================= main update
   update(realDt: number) {
     if (this.paused) return;
+    if (this.role === 'client') { this.timeScale = this.slowT > 0 ? 0.35 : 1; this.slowT -= realDt; this.time += Math.min(0.1, realDt); this.input.jump = false; this.input.flip = false; return; }
     if (this.slowT > 0) { this.slowT -= realDt; this.timeScale = 0.35; } else this.timeScale = 1;
     this.accum += Math.min(0.1, realDt) * this.timeScale;
     let steps = 0;
@@ -762,12 +817,12 @@ export class Game implements GameCtx {
       case 'turn':
         this.turnLeft -= dt;
         if (this.turnLeft <= 0) { this.events.toast('Süre doldu!'); this.endTurnNow(); break; }
-        ctrl = bot ? bot.update(dt) : this.input;
+        ctrl = bot ? bot.update(dt) : this.inputOf(this.activeTeam);
         if (this.charging) { this.power = Math.min(1, this.power + dt / 1.5); if (this.power >= 1) this.releaseAction(); }
         break;
       case 'retreat':
         this.retreatLeft -= dt;
-        ctrl = bot ? bot.update(dt) : this.input;
+        ctrl = bot ? bot.update(dt) : this.inputOf(this.activeTeam);
         if (this.retreatLeft <= 0) this.endTurnNow();
         break;
       case 'resolve': {
@@ -802,6 +857,12 @@ export class Game implements GameCtx {
     // last team standing check (water can eliminate anyone at any time)
     if (this.phase !== 'over' && this.phase !== 'resolve' && this.aliveTeams().length <= 1) this.endTurnNow();
     this.input.jump = false; this.input.flip = false;
+    for (const c of this.netInputs.values()) { c.jump = false; c.flip = false; }
+  }
+  private inputOf(team: number): Controls {
+    const n = this.netInputs.get(team);
+    if (n) return n;
+    return this.controlsTeam(team) ? this.input : NO_INPUT;
   }
 
   private waterAt(t: number): number {
@@ -927,9 +988,17 @@ export class Game implements GameCtx {
   }
 
   // ======================================================================= per-frame visuals
-  frame(dt: number) {
+  /** Online client: camera point the host is following. */
+  netCam: number[] | null = null;
+  /** Where the camera should look: the active fighter, a flying projectile or a running effect. */
+  focusPoint(): [number, number] {
     const f = this.active;
-    // camera target
+    if (this.role === 'client' && this.netCam) {
+      const proj = this.projectiles.find((p) => !p.dead);
+      if (proj) return [proj.obj.position.x, proj.obj.position.y];
+      if (f && (this.phase === 'turn' || this.phase === 'retreat' || this.phase === 'intro')) return [f.x, f.y + 1];
+      return [this.netCam[0], this.netCam[1]];
+    }
     let fx = f ? f.x : WORLD_W / 2, fy = f ? f.y + 1 : 30;
     const proj = this.projectiles.find((p) => !p.dead && p.age >= 0);
     const eff = this.effects.find((e) => e.focus);
@@ -939,6 +1008,12 @@ export class Game implements GameCtx {
       const mover = this.fighters.find((x) => x.alive && (x.busy || Math.abs(x.vy) > 4));
       if (mover) { fx = mover.x; fy = mover.y + 1; }
     }
+    return [fx, fy];
+  }
+
+  frame(dt: number) {
+    const f = this.active;
+    const [fx, fy] = this.focusPoint();
     this.rig.follow(fx, fy);
     this.rig.update(dt);
     const [hw, hh] = this.rig.halfExtents();
@@ -956,7 +1031,7 @@ export class Game implements GameCtx {
       this.ropeLine.rotation.z = Math.atan2(by - ay, bx - ax) - Math.PI / 2;
     } else this.ropeLine.visible = false;
     // aiming helpers
-    const human = !this.isBotTurn();
+    const human = !this.isBotTurn() && this.controlsTeam(this.activeTeam);
     const showAim = !!f && f.alive && this.phase === 'turn' && !this.actionUsed && (this.selected.mode === 'aimPower' || this.selected.mode === 'aim' || this.selected.mode === 'melee');
     const showAimBot = !!f && f.alive && this.phase === 'turn' && this.isBotTurn() && this.teams[this.activeTeam].bot!.aiming;
     if ((showAim && human) || showAimBot) {
