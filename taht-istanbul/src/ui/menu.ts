@@ -1,0 +1,253 @@
+import { CHARACTERS, charById, FAMILIES } from '../game/characters';
+import { ITEMS, CAT_NAMES, ItemCat } from '../game/items';
+import { itemIcon, UI_SVG } from './icons';
+import { settings, saveSettings, QUALITY_NAMES, Quality } from '../core/settings';
+import { audio } from '../audio/audio';
+import { MatchConfig, DEFAULT_CONFIG, TeamConfig } from '../game/game';
+
+const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+
+export interface MenuCallbacks {
+  start(cfg: MatchConfig): void;
+  charChanged(id: string, costume: number): void;
+  applySettings(): void;
+}
+
+function playerId(): string {
+  let id = localStorage.getItem('taht-player-id');
+  if (!id) { id = 'TI-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000); localStorage.setItem('taht-player-id', id); }
+  return id;
+}
+
+/** Main menu DOM: premium layout, working sub-screens, clearly marked future features. */
+export class Menu {
+  readonly root = el('div', '');
+  private screen: HTMLElement | null = null;
+  constructor(private cb: MenuCallbacks) {
+    this.root.id = 'menu';
+    this.build();
+  }
+  show() { this.root.classList.remove('hidden'); }
+  hide() { this.root.classList.add('hidden'); this.closeScreen(); }
+
+  private btn(label: string, cls: string, fn?: () => void, badge?: string) {
+    const b = el('button', 'btn ui ' + cls, label);
+    if (badge) { b.append(el('span', 'badge', badge)); }
+    if (fn) b.addEventListener('click', () => { audio.unlock(); audio.play('ui'); fn(); });
+    else { b.classList.add('disabled'); b.setAttribute('aria-disabled', 'true'); b.title = 'Bu özellik henüz geliştirilmedi'; }
+    return b;
+  }
+
+  private build() {
+    const r = this.root;
+    r.innerHTML = '';
+    r.append(el('div', 'logo', `<h1 class="goldtext">TAHT<br>İSTANBUL</h1><p>AİLE SAVAŞLARI</p>`));
+    const prof = el('div', 'profile panel ui');
+    prof.innerHTML = `<div><div style="font-weight:900">${settings.username || 'Misafir'}</div><div style="font-size:10px;opacity:.7">ID: ${playerId()}</div></div>`;
+    const edit = this.btn('Ad', 'bordo', () => {
+      const n = prompt('Kullanıcı adın (3-16 karakter):', settings.username || '');
+      if (n && n.trim().length >= 3) { settings.username = n.trim().slice(0, 16); saveSettings(); this.build(); }
+    });
+    edit.style.padding = '6px 10px'; edit.style.fontSize = '11px';
+    prof.append(edit);
+    r.append(prof);
+    const mb = el('div', 'mainbtns');
+    mb.append(
+      this.btn('▶  Hemen Oyna', 'primary', () => this.quickPlay()),
+      this.btn('Arkadaşlarla Oyna (Aynı Cihaz)', '', () => this.setupScreen('local')),
+      this.btn('Botlara Karşı / Özel Maç', 'turq', () => this.setupScreen('bot')),
+    );
+    const sub = el('div', 'subgrid');
+    sub.append(
+      this.btn('Oda Kur', '', undefined, 'Aşama 4'), this.btn('Odaya Katıl', '', undefined, 'Aşama 4'),
+      this.btn('Karakterler', '', () => this.charScreen()), this.btn('Ekipmanlar', '', () => this.itemScreen()),
+      this.btn('Antrenman', '', () => this.training()), this.btn('Ayarlar', '', () => this.settingsScreen()),
+      this.btn('Ailem', '', undefined, 'Aşama 5'), this.btn('Bölge Savaşları', '', undefined, 'Aşama 5'),
+      this.btn('Mağaza', '', undefined, 'Aşama 5'), this.btn('Sezon Bileti', '', undefined, 'Aşama 5'),
+      this.btn('Liderlik Tablosu', '', undefined, 'Aşama 4'), this.btn('Nasıl Oynanır', '', () => this.helpScreen()),
+    );
+    mb.append(sub);
+    r.append(mb);
+    // character card
+    const cc = el('div', 'charcard panel ui');
+    const d = charById(settings.selectedChar);
+    cc.innerHTML = `<h3 class="goldtext">${d.name}</h3><p>${d.title} — “${d.lines.start[0]}”</p>`;
+    const row = el('div', 'row');
+    const idx = CHARACTERS.findIndex((c) => c.id === d.id);
+    const go = (k: number) => { settings.selectedChar = CHARACTERS[(idx + k + CHARACTERS.length) % CHARACTERS.length].id; saveSettings(); this.cb.charChanged(settings.selectedChar, settings.costume); this.build(); };
+    row.append(this.btn('◀', '', () => go(-1)), this.btn('Kostüm ' + (settings.costume + 1), 'bordo', () => { settings.costume = (settings.costume + 1) % 2; saveSettings(); this.cb.charChanged(settings.selectedChar, settings.costume); this.build(); }), this.btn('▶', '', () => go(1)));
+    cc.append(row);
+    r.append(cc);
+  }
+
+  private closeScreen() { this.screen?.remove(); this.screen = null; }
+  private openScreen(title: string, body: HTMLElement, footer: HTMLElement[] = []) {
+    this.closeScreen();
+    const s = el('div', 'screen');
+    const p = el('div', 'panel');
+    p.append(el('h2', 'goldtext', title));
+    const sc = el('div', 'scroll'); sc.append(body); p.append(sc);
+    const f = el('div', 'footer'); f.append(...footer, this.btn('Kapat', 'bordo', () => this.closeScreen())); p.append(f);
+    s.append(p);
+    s.addEventListener('pointerdown', (e) => { if (e.target === s) this.closeScreen(); });
+    document.body.append(s);
+    this.screen = s;
+  }
+
+  private randomChars(n: number, exclude: string[] = []) {
+    const pool = CHARACTERS.map((c) => c.id).filter((id) => !exclude.includes(id));
+    const out: string[] = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    return out;
+  }
+
+  private quickPlay() {
+    const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
+    const theirs = this.randomChars(3, mine);
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), mode: 'bot', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: theirs, bot: true, difficulty: 1 }] });
+  }
+  private training() {
+    const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), unlimitedJet: true, mode: 'training', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: this.randomChars(3, mine), bot: true, difficulty: 0 }] });
+  }
+  private devTimes(): Partial<MatchConfig> { return settings.devMode ? { matchTime: 60, waterTime: 60 } : {}; }
+
+  private setupScreen(mode: 'local' | 'bot') {
+    const st = {
+      n: 2,
+      teams: [0, 1, 2, 3].map((i) => ({ bot: mode === 'bot' ? i > 0 : false, diff: 1, chars: [] as string[] })),
+      turn: 30, match: settings.devMode ? 1 : 10, water: settings.devMode ? 1 : 5, hp: 100, grav: 1, wind: true, items: true, jet: false,
+    };
+    const used = new Set<string>();
+    st.teams.forEach((t, i) => { t.chars = i === 0 ? [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar, ...used])] : this.randomChars(3, [...used]); t.chars.forEach((c) => used.add(c)); });
+    const body = el('div');
+    const render = () => {
+      body.innerHTML = '';
+      const top = el('div', 'opt');
+      top.append(el('b', '', 'Aile sayısı'));
+      const seg = el('div', 'seg');
+      for (const n of [2, 3, 4]) { const b = el('button', n === st.n ? 'on' : '', String(n)); b.onclick = () => { st.n = n; render(); }; seg.append(b); }
+      top.append(seg); body.append(top);
+      const grid = el('div', 'setup'); grid.style.marginTop = '10px';
+      for (let i = 0; i < st.n; i++) {
+        const t = st.teams[i], fam = FAMILIES[i];
+        const box = el('div', 'fam'); box.style.borderColor = fam.color;
+        const h = el('h4', '', `<span style="color:${fam.color}">${fam.name}</span>`);
+        const s2 = el('div', 'seg');
+        for (const [lab, v] of [['Oyuncu', false], ['Bot', true]] as const) { const b = el('button', t.bot === v ? 'on' : '', lab); b.onclick = () => { t.bot = v; render(); }; s2.append(b); }
+        h.append(s2); box.append(h);
+        if (t.bot) {
+          const s3 = el('div', 'seg');
+          ['Kolay', 'Normal', 'Zor', 'Efsanevi'].forEach((lab, k) => { const b = el('button', t.diff === k ? 'on' : '', lab); b.onclick = () => { t.diff = k; render(); }; s3.append(b); });
+          box.append(s3);
+        }
+        const chips = el('div', 'chips');
+        for (const c of CHARACTERS) {
+          const on = t.chars.includes(c.id);
+          const ch = el('div', 'chip' + (on ? ' on' : ''), c.name);
+          ch.onclick = () => {
+            if (on) { if (t.chars.length > 1) t.chars = t.chars.filter((x) => x !== c.id); }
+            else { if (t.chars.length >= 3) t.chars.shift(); t.chars.push(c.id); }
+            render();
+          };
+          chips.append(ch);
+        }
+        box.append(el('div', '', `<small style="opacity:.7">Karakterler (${t.chars.length}/3)</small>`), chips);
+        grid.append(box);
+      }
+      body.append(grid);
+      const opts = el('div', 'opts');
+      const sel = (label: string, values: [string, number][], get: () => number, set: (v: number) => void) => {
+        const o = el('div', 'opt'); o.append(el('span', '', label));
+        const s = el('div', 'seg');
+        for (const [lab, v] of values) { const b = el('button', get() === v ? 'on' : '', lab); b.onclick = () => { set(v); render(); }; s.append(b); }
+        o.append(s); return o;
+      };
+      const tog = (label: string, get: () => boolean, set: (v: boolean) => void) => sel(label, [['Açık', 1], ['Kapalı', 0]], () => (get() ? 1 : 0), (v) => set(!!v));
+      opts.append(
+        sel('Hamle süresi', [['15', 15], ['30', 30], ['45', 45], ['60', 60]], () => st.turn, (v) => (st.turn = v)),
+        sel('Maç süresi (dk)', [['1', 1], ['5', 5], ['10', 10], ['15', 15]], () => st.match, (v) => (st.match = v)),
+        sel('Su yükselme (dk)', [['1', 1], ['3', 3], ['5', 5]], () => st.water, (v) => (st.water = v)),
+        sel('Başlangıç canı', [['50', 50], ['100', 100], ['150', 150], ['200', 200]], () => st.hp, (v) => (st.hp = v)),
+        sel('Yer çekimi', [['Az', 0.65], ['Normal', 1], ['Ağır', 1.35]], () => st.grav, (v) => (st.grav = v)),
+        tog('Rüzgâr', () => st.wind, (v) => (st.wind = v)),
+        tog('Ekipmanlar', () => st.items, (v) => (st.items = v)),
+        tog('Sınırsız jetpack', () => st.jet, (v) => (st.jet = v)),
+      );
+      body.append(el('div', '', '<small style="opacity:.7">Harita: Galata Çatıları (diğer 11 harita Aşama 3’te)</small>'), opts);
+    };
+    render();
+    this.openScreen(mode === 'local' ? 'Aynı Cihazda Maç' : 'Özel Maç', body, [this.btn('Başlat', 'primary', () => {
+      const teams: TeamConfig[] = st.teams.slice(0, st.n).map((t, i) => ({ charIds: t.chars, bot: t.bot, difficulty: t.diff, costume: i === 0 ? settings.costume : i % 2 }));
+      if (!teams.some((t) => !t.bot)) teams[0].bot = false;
+      this.closeScreen();
+      this.cb.start({ ...DEFAULT_CONFIG, mode: mode === 'local' ? 'local' : 'bot', teams, turnTime: st.turn, matchTime: st.match * 60, waterTime: st.water * 60, hp: st.hp, gravity: st.grav, wind: st.wind, items: st.items, unlimitedJet: st.jet });
+    })]);
+  }
+
+  private charScreen() {
+    const body = el('div', 'gallery');
+    for (const c of CHARACTERS) {
+      const g = el('div', 'gcard' + (c.id === settings.selectedChar ? ' on' : ''), `<b>${c.name}</b><small>${c.title}</small><div style="font-size:10px;margin-top:4px;opacity:.85;font-style:italic">“${c.lines.start[0]}”</div>`);
+      g.onclick = () => { settings.selectedChar = c.id; saveSettings(); this.cb.charChanged(c.id, settings.costume); this.build(); this.charScreen(); };
+      body.append(g);
+    }
+    this.openScreen('Karakterler', body);
+  }
+
+  private itemScreen() {
+    const body = el('div');
+    const cats: ItemCat[] = ['move', 'defense', 'fantastic', 'mafia', 'strategy', 'legend'];
+    const impl = ITEMS.filter((i) => i.implemented).length;
+    body.append(el('p', '', `<small>${impl} / 60 ekipman oynanabilir durumda. Gri olanlar sonraki aşamada eklenecek.</small>`));
+    for (const c of cats) {
+      body.append(el('h3', 'goldtext', CAT_NAMES[c]));
+      const grid = el('div', 'grid'); grid.style.overflow = 'visible';
+      for (const it of ITEMS.filter((i) => i.cat === c)) {
+        const card = el('div', 'card' + (it.implemented ? '' : ' off'));
+        const img = document.createElement('img'); img.src = itemIcon(it.key, 104);
+        const t = el('div'); t.append(el('div', 't', `${String(it.no).padStart(2, '0')}. ${it.name}`), el('div', 'd', it.implemented ? it.desc : 'Henüz geliştirilmedi.'));
+        card.append(img, t, el('div', 'q', it.implemented ? (isFinite(it.ammo) ? '×' + it.ammo : '∞') : ''));
+        grid.append(card);
+      }
+      body.append(grid);
+    }
+    this.openScreen('Ekipmanlar', body);
+  }
+
+  settingsScreen(onClose?: () => void) {
+    const body = el('div', 'opts');
+    const row = (label: string, ctrl: HTMLElement) => { const o = el('div', 'opt'); o.append(el('span', '', label), ctrl); body.append(o); };
+    const seg = (vals: [string, number][], get: () => number, set: (v: number) => void) => {
+      const s = el('div', 'seg');
+      const draw = () => { s.innerHTML = ''; for (const [l, v] of vals) { const b = el('button', get() === v ? 'on' : '', l); b.onclick = () => { set(v); saveSettings(); this.cb.applySettings(); draw(); }; s.append(b); } };
+      draw(); return s;
+    };
+    const slider = (get: () => number, set: (v: number) => void) => { const i = document.createElement('input'); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(get()); i.oninput = () => { set(+i.value); saveSettings(); audio.applyVolumes(); }; return i; };
+    row('Grafik kalitesi', seg(QUALITY_NAMES.map((n, i) => [n, i] as [string, number]), () => settings.quality, (v) => (settings.quality = v as Quality)));
+    row('FPS hedefi', seg([['30', 30], ['60', 60]], () => settings.fps, (v) => (settings.fps = v as 30 | 60)));
+    row('Dinamik çözünürlük', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.dynamicRes ? 1 : 0), (v) => (settings.dynamicRes = !!v)));
+    row('Kamera sarsıntısı', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.shake ? 1 : 0), (v) => (settings.shake = !!v)));
+    row('Müzik', slider(() => settings.music, (v) => (settings.music = v)));
+    row('Efektler', slider(() => settings.sfx, (v) => (settings.sfx = v)));
+    row('Karakter sesleri (cihaz TTS)', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.voices ? 1 : 0), (v) => (settings.voices = !!v)));
+    row('Geliştirici modu', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.devMode ? 1 : 0), (v) => (settings.devMode = !!v)));
+    const note = el('p', '', '<small style="opacity:.75">Geliştirici modu: Hemen Oyna maç süresini 1 dk, su yükselmesini 1 dk yapar; duraklatma menüsüne test düğmeleri ekler. Grafik kalitesi değişikliği bir sonraki maçta tam uygulanır.</small>');
+    body.append(note);
+    this.openScreen('Ayarlar', body);
+    if (onClose) { const s = this.screen!; const obs = new MutationObserver(() => { if (!document.body.contains(s)) { obs.disconnect(); onClose(); } }); obs.observe(document.body, { childList: true }); }
+  }
+
+  private helpScreen() {
+    const body = el('div', 'keys');
+    body.innerHTML = `
+      <p><b style="border:0">Amaç:</b> Ailenin son hayatta kalan üyeleri olmak. Her tur 30 sn; bir ana aksiyon yaptıktan sonra 3 sn kaçış süren var. 10. dakikada BOĞAZ TAŞAR: su 5 dakika boyunca yükselir.</p>
+      <p><b>A</b><b>D</b> / <b>←</b><b>→</b> yürü · <b>Shift</b> koş · <b>Enter</b> zıpla (havadayken tekrar: yüksek zıplama, koşarken: öne takla) · <b>Backspace</b> geri takla · <b>S</b> eğil / koşarken kay</p>
+      <p><b>W</b><b>S</b> nişan veya merdiven · <b>Space</b> basılı tut: güç topla, bırak: ateş · Fareyle karakterin yanından sürükle: nişan</p>
+      <p><b>J</b> jetpack (basılı tut: yüksel) · <b>G</b> paraşüt · <b>H</b> kanca · <b>B</b> çanta · <b>1-9</b> hızlı ekipman · <b>T</b> turu bitir</p>
+      <p>Fare tekerleği / iki parmak: zoom · Boş alanı sürükle: kamera · <b>M</b> tüm harita · <b>C</b> karaktere dön · <b>P</b> duraklat</p>
+      <p>Hedefli ekipmanlarda (meteor, ışınlanma…) haritaya dokun/sağ tıkla, sonra aksiyona bas.</p>`;
+    this.openScreen('Nasıl Oynanır', body);
+  }
+}
+export { UI_SVG };
