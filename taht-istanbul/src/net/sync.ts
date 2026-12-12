@@ -6,6 +6,7 @@ import type { Fighter, FState } from '../game/fighter';
 import { Bot } from '../game/bot';
 import { ITEM } from '../game/items';
 import { makeFx } from '../game/fx';
+import { spawnStandIn } from '../game/extraItems';
 import { Controls, NO_INPUT } from '../game/types';
 import type { NetChannel } from './channel';
 
@@ -228,9 +229,9 @@ export class NetHost {
       g.active ? g.fighters.indexOf(g.active) : -1, g.turnNo, g.actionUsed ? 1 : 0, r3(g.aimAngle), r2(g.power), g.charging ? 1 : 0, g.selected.key, g.target ? [r2(g.target[0]), r2(g.target[1])] : 0, r2(g.time)];
     s.f = g.fighters.map((f) => {
       const a = f as any;
-      const fl = (f.alive ? 1 : 0) | (f.onGround ? 2 : 0) | (f.jetOn ? 4 : 0) | (f.thrusting ? 8 : 0) | (f.chute ? 16 : 0) | (f.aiming ? 32 : 0) | (f.crouch ? 64 : 0) | (a.inWater ? 128 : 0) | (f.model.root.parent ? 256 : 0);
+      const fl = (f.alive ? 1 : 0) | (f.onGround ? 2 : 0) | (f.jetOn ? 4 : 0) | (f.thrusting ? 8 : 0) | (f.chute ? 16 : 0) | (f.aiming ? 32 : 0) | (f.crouch ? 64 : 0) | (a.inWater ? 128 : 0) | (f.model.root.parent ? 256 : 0) | (f.wallClimb ? 512 : 0) | (f.umbrella ? 1024 : 0);
       return [r3(f.x), r3(f.y), r2(f.vx), r2(f.vy), f.facing, STATES.indexOf(f.state), f.hp, fl, r2(f.fuel), f.shield, f.invisible, r2(a.flipT || 0), r2(a.hurtT || 0), r3(f.model.aimAngle || 0),
-        f.rope ? [r2(f.rope.ax), r2(f.rope.ay)] : 0, f.lastDamageBy];
+        f.rope ? [r2(f.rope.ax), r2(f.rope.ay)] : 0, f.lastDamageBy, r2(Math.max(0, f.hover)), f.reflect, f.absorb > 0 ? 1 : 0, f.cocoon, f.ghost];
     });
     // projectiles and effect visuals
     const vis: any[] = [];
@@ -241,6 +242,9 @@ export class NetHost {
     for (const p of g.projectiles) if (!p.dead) addObj(p.obj, p.trail);
     for (const e of g.effects) addObj(e.obj);
     s.v = vis;
+    // stand-ins (decoys, clones, guards) appended after the real fighters
+    const base = g.config.teams.reduce((n, t) => n + t.charIds.length, 0);
+    if (g.fighters.length > base) s.xf = g.fighters.slice(base).map((f) => [f.def.id, f.team, f.costume, f.decoy]);
     s.cr = g.crates.filter((c) => !c.dead).map((c) => [this.idOf(c), c.kind === 'health' ? 1 : 0, r3(c.x), r3(c.y), c.chute.visible ? 1 : 0]);
     s.pl = g.map.platforms.map((p) => r3(p.phase));
     s.cam = g.focusPoint().map(r2);
@@ -345,6 +349,15 @@ export class NetClient {
     g.target = G[15] ? [G[15][0], G[15][1]] : null;
     if (sd && !this.sdWas) { audio.setMusic('tense'); audio.setSuddenDeathAmbience(true); g.world.water.setTense(1); }
     this.sdWas = sd; g.suddenDeath = sd;
+    // stand-ins created on the host
+    if (s.xf) {
+      const base = g.config.teams.reduce((n: number, t: any) => n + t.charIds.length, 0);
+      while (g.fighters.length < base + s.xf.length) {
+        const k = g.fighters.length - base, [id, team, costume, kind] = s.xf[k], a = s.f[g.fighters.length];
+        spawnStandIn(g, kind || 'decoy', id, team, a ? a[0] : 0, a ? a[1] : 0, a ? a[6] : 30, costume);
+        this.targets.push({ x: a ? a[0] : 0, y: a ? a[1] : 0, vx: 0, vy: 0 }); this.wasAlive.push(true);
+      }
+    }
     // fighters
     s.f.forEach((a: any[], i: number) => {
       const f = g.fighters[i] as any; if (!f) return;
@@ -357,6 +370,8 @@ export class NetClient {
       f.fuel = a[8]; f.shield = a[9]; f.invisible = a[10]; f.flipT = a[11]; f.hurtT = a[12]; f.model.aimAngle = a[13];
       f.rope = a[14] ? { ax: a[14][0], ay: a[14][1], len: 0 } : null;
       f.lastDamageBy = a[15] ?? -1;
+      f.hover = a[16] || 0; f.reflect = a[17] || 0; f.absorb = a[18] ? 1 : 0; f.cocoon = a[19] || 0; f.ghost = a[20] || 0;
+      f.wallClimb = !!(fl & 512); f.umbrella = !!(fl & 1024);
       if (this.wasAlive[i] && !f.alive) { const ff = f; setTimeout(() => { if (!this.closed && ff.model.root.parent) (g as any).placeTomb(ff); }, ff.state === 'drowned' ? 600 : 1200); }
       if (!(fl & 256) && f.model.root.parent && !f.alive) { /* host already removed the body */ }
       this.wasAlive[i] = f.alive;

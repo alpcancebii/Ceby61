@@ -15,6 +15,7 @@ import { Projectile, Effect } from './projectiles';
 import { makeFx, TrajectoryDots } from './fx';
 import { Bot } from './bot';
 import { MovingPlatform } from '../world/entities';
+import { Portal, updatePortals, tickPortalTurns, meltCocoon, standInDied } from './extraItems';
 
 export interface TeamConfig { charIds: string[]; bot: boolean; difficulty: number; name?: string; costume?: number }
 export interface MatchConfig {
@@ -33,6 +34,12 @@ export interface Team {
   index: number; name: string; color: string; colorHex: number;
   fighters: Fighter[]; bot: Bot | null; difficulty: number;
   ammo: Map<string, number>; next: number; hpSnapshot: number;
+  /** Seconds taken off this team's next turn (Zaman Durdurma). */
+  penalty: number;
+  /** This team loses its next turn (Zaman Kırılması). */
+  skipNext: boolean;
+  /** Last action item this team used (Yetenek Kopyalama). */
+  lastItem: string | null;
 }
 export type Phase = 'intro' | 'turn' | 'retreat' | 'resolve' | 'over';
 export interface GameResult { winner: number | null; draw: boolean; reason: string }
@@ -115,7 +122,10 @@ export class Game implements GameCtx {
   /** Damage each team dealt to other teams (results screen / online stats). */
   teamDamage: number[] = [];
   /** Enemy fighters each team eliminated. */
-  kills(team: number) { return this.fighters.filter((f) => !f.alive && f.team !== team && f.lastDamageBy === team).length; }
+  kills(team: number) { return this.fighters.filter((f) => !f.alive && !f.decoy && f.team !== team && f.lastDamageBy === team).length; }
+  portals: Portal[] = [];
+  /** Çift Hamle: the next action of this turn does not end the turn. */
+  doubleArmed = false;
 
   constructor(readonly config: MatchConfig, readonly events: GameEvents) {
     this.rng = new RNG(config.seed !== undefined ? config.seed >>> 0 : (Math.random() * 1e9) | 0);
@@ -159,7 +169,7 @@ export class Game implements GameCtx {
     const cfgTeams = config.teams;
     cfgTeams.forEach((tc, ti) => {
       const fam = FAMILIES[ti % FAMILIES.length];
-      const team: Team = { index: ti, name: tc.name || fam.name, color: fam.color, colorHex: fam.colorHex, fighters: [], bot: null, difficulty: tc.difficulty, ammo: new Map(), next: 0, hpSnapshot: 0 };
+      const team: Team = { index: ti, name: tc.name || fam.name, color: fam.color, colorHex: fam.colorHex, fighters: [], bot: null, difficulty: tc.difficulty, ammo: new Map(), next: 0, hpSnapshot: 0, penalty: 0, skipNext: false, lastItem: null };
       for (const it of PLAYABLE_ITEMS) if (config.items || it.key === 'energy' || it.key === 'jetpack') team.ammo.set(it.key, it.ammo);
       for (const id of tc.charIds) {
         const f = new Fighter(charById(id), ti, fam.color, tc.costume ?? (ti % 2));
@@ -216,9 +226,12 @@ export class Game implements GameCtx {
   private startTurn(first = false) {
     if (!first) {
       // advance to next team with living fighters
-      for (let k = 0; k < this.teams.length; k++) {
+      for (let k = 0; k < this.teams.length * 2; k++) {
         this.activeTeam = (this.activeTeam + 1) % this.teams.length;
-        if (this.teams[this.activeTeam].fighters.some((f) => f.alive)) break;
+        const t = this.teams[this.activeTeam];
+        if (!t.fighters.some((f) => f.alive)) continue;
+        if (t.skipNext && this.aliveTeams().length > 1) { t.skipNext = false; this.events.toast(`${t.name}: zaman kırıldı, tur atlandı!`); continue; }
+        break;
       }
     }
     const team = this.teams[this.activeTeam];
@@ -230,14 +243,23 @@ export class Game implements GameCtx {
     this.active = f;
     this.turnNo++;
     for (const t of this.teams) t.hpSnapshot = t.fighters.reduce((s, x) => s + (x.alive ? x.hp : 0), 0);
-    for (const x of team.fighters) { if (x.shield > 0) x.shield--; x.fallProtect = false; if (x.invisible > 0) x.invisible--; }
-    for (const x of this.fighters) x.turnDamage = 0;
+    for (const x of team.fighters) {
+      if (x.shield > 0) x.shield--; x.fallProtect = false; if (x.invisible > 0) x.invisible--;
+      if (x.reflect > 0) x.reflect--; if (x.ghost > 0) x.ghost--; x.absorb = 0;
+      if (x.cocoon > 0 && --x.cocoon <= 0 && x.alive) meltCocoon(this, x);
+    }
+    // stand-ins of this team lose their temporary shields too
+    for (const x of this.fighters) if (x.decoy && x.team === this.activeTeam && x.shield > 0) x.shield--;
+    for (const x of this.fighters) { x.turnDamage = 0; x.hpPrev = x.hpNow; x.hpNow = x.hp; }
+    if (!first) tickPortalTurns(this);
+    this.doubleArmed = false;
     // temporary walls expire
     for (const w of this.tempWalls) if (--w.turns <= 0) this.removeWall(w);
     this.tempWalls = this.tempWalls.filter((w) => w.turns > 0);
     if (!first) this.newWind();
     this.actionUsed = false;
-    this.turnLeft = this.config.turnTime;
+    this.turnLeft = Math.max(8, this.config.turnTime - team.penalty);
+    if (team.penalty > 0) { this.events.toast(`${team.name}: zaman durduruldu, ${team.penalty} sn eksik!`); team.penalty = 0; }
     this.selected = ITEM('energy'); this.aimAngle = 0.35; this.power = 0; this.charging = false; this.target = null;
     this.lastDeathThisTurn = [];
     if (f) { f.resetTurn(this.unlimitedJet); f.aiming = false; }
@@ -262,6 +284,14 @@ export class Game implements GameCtx {
 
   /** Called when an item consumes the main action. */
   private actionDone() {
+    if (this.doubleArmed) {
+      // Çift Hamle: one more action this turn
+      this.doubleArmed = false;
+      this.charging = false; this.power = 0; this.target = null;
+      this.turnLeft = Math.max(this.turnLeft, 12);
+      this.events.toast('Çift hamle: bir aksiyon daha!');
+      return;
+    }
     this.actionUsed = true;
     this.phase = 'retreat'; this.phaseT = 0;
     this.retreatLeft = 3;
@@ -325,7 +355,8 @@ export class Game implements GameCtx {
     const ok = it.use(this, f, p);
     if (ok === false) return false;
     const team = this.teams[this.activeTeam];
-    if (isFinite(it.ammo)) team.ammo.set(key, this.ammoOf(key) - 1);
+    if (isFinite(team.ammo.get(key) ?? 0)) team.ammo.set(key, this.ammoOf(key) - 1);
+    if (it.action && key !== 'copy') team.lastItem = key;
     if (it.action) this.actionDone();
     if (it.key !== 'jetpack') { this.selected = ITEM('energy'); this.target = null; }
     return true;
@@ -335,7 +366,13 @@ export class Game implements GameCtx {
   damage(f: Fighter, info: DamageInfo) {
     if (!f.alive || info.amount <= 0) return;
     let amt = info.amount;
+    if (f.cocoon > 0 && info.kind !== 'water') { this.events.damage(f.x, f.y + f.h + 0.6, 0, 'BUZ!', '#a0e0ff'); return; }
     if (f.shield > 0 && info.kind !== 'water') amt *= 0.3;
+    if (f.ghost > 0 && info.kind !== 'water') amt *= 0.5;
+    if (f.absorb > 0 && info.kind !== 'water') {
+      const a = Math.min(f.absorb, amt); f.absorb -= a; amt -= a;
+      if (amt < 0.5) { this.events.damage(f.x, f.y + f.h + 0.6, 0, 'EMİLDİ', '#d080ff'); return; }
+    }
     amt = Math.max(1, Math.round(amt));
     f.hp -= amt; f.turnDamage += amt; f.lastHitTime = this.time; f.hurtFlash();
     f.lastDamageBy = info.source ? info.source.team : -1;
@@ -346,9 +383,12 @@ export class Game implements GameCtx {
       f.hp = 0; f.alive = false; f.state = 'dead'; f.jetOn = false; f.rope = null;
       this.lastDeathThisTurn.push(f);
       this.particles.puff(f.x, f.y + 0.8, 14, { color: [0.4, 0.4, 0.45], size: 0.7 });
-      this.slowmo(0.7);
-      if (info.source && info.source !== f) this.say(info.source, info.source.team === f.team ? 'friendly' : 'kill', true);
-      else this.say(f, 'lose', true);
+      if (f.decoy) { standInDied(this, f); this.events.damage(f.x, f.y + f.h + 1, 0, f.decoy === 'decoy' ? 'SAHTEYMİŞ!' : f.decoy === 'clone' ? 'KLON PATLADI' : 'KORUMA DÜŞTÜ', '#ffe060'); }
+      else {
+        this.slowmo(0.7);
+        if (info.source && info.source !== f) this.say(info.source, info.source.team === f.team ? 'friendly' : 'kill', true);
+        else this.say(f, 'lose', true);
+      }
       setTimeout(() => this.placeTomb(f), 1200);
     } else if (amt >= 10 && this.rng.chance(0.5)) {
       const src = info.source;
@@ -726,8 +766,11 @@ export class Game implements GameCtx {
         audio.play('pickup');
         if (c.kind === 'health') this.heal(f, 25);
         else {
-          const pool = PLAYABLE_ITEMS.filter((i) => isFinite(i.ammo) && i.key !== 'chute');
+          // legendary abilities only come from crates, and rarely (8%)
+          const legend = this.rng.chance(0.08);
+          const pool = PLAYABLE_ITEMS.filter((i) => isFinite(i.ammo) && i.key !== 'chute' && (legend ? i.cat === 'legend' : i.cat !== 'legend'));
           const it = pool[this.rng.int(0, pool.length - 1)];
+          if (legend) this.events.banner('EFSANEVİ!', it.name, '#f0c040');
           const team = this.teams[f.team];
           team.ammo.set(it.key, (team.ammo.get(it.key) ?? 0) + 1);
           this.events.damage(f.x, f.y + f.h + 0.8, 0, `+1 ${it.name}`, '#ffe060');
@@ -849,6 +892,7 @@ export class Game implements GameCtx {
     }
     this.pushApart();
     this.updateProjectiles(ctxDt);
+    if (this.portals.length) updatePortals(this, ctxDt);
     for (const e of this.effects) { e.t += ctxDt; e.update(e, ctxDt); }
     for (let i = this.effects.length - 1; i >= 0; i--) { const e = this.effects[i]; if (e.t >= e.dur) { e.end?.(e); this.effects.splice(i, 1); } }
     this.updateCrates(ctxDt);
@@ -934,7 +978,15 @@ export class Game implements GameCtx {
         if (p.hitFighters) {
           for (const f of this.fighters) {
             if (!f.alive || (f === p.owner && p.age < 0.35)) continue;
-            if (Math.abs(f.x - p.x) < 0.45 + p.r && p.y > f.y - p.r && p.y < f.y + f.h + p.r) { this.detonateProj(p); break; }
+            if (Math.abs(f.x - p.x) < 0.45 + p.r && p.y > f.y - p.r && p.y < f.y + f.h + p.r) {
+              if (f.reflect > 0 && p.owner !== f) {
+                // Yansıtıcı Kalkan: send it back
+                f.reflect = 0; p.vx = -p.vx * 0.95; p.vy = Math.abs(p.vy) * 0.5 + 3; p.owner = f; p.age = 0; p.x += Math.sign(p.vx) * 0.8;
+                this.particles.sparks(p.x, p.y, 24, { color: [3, 2.2, 0.6], speed: 7 }); audio.play('bounce', 1); this.events.damage(f.x, f.y + f.h + 0.6, 0, 'YANSIDI!', '#ffd060');
+                break;
+              }
+              this.detonateProj(p); break;
+            }
           }
         }
       }

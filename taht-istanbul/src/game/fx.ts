@@ -112,6 +112,39 @@ export function makeFx(kind: string): THREE.Object3D {
       m.rotation.z = Math.PI; g.add(m);
       break;
     }
+    case 'icicle': {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0xbfeaff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.85, emissive: 0x2a6080 }));
+      m.rotation.z = Math.PI; g.add(m);
+      break;
+    }
+    case 'babacar': {
+      const body = parts([
+        [box(2.3, 0.6, 1.15), '#0c0c10', [0, 0.55, 0]], [box(1.2, 0.5, 1.05), '#101016', [-0.15, 1.05, 0]],
+        [box(1.1, 0.36, 1.08), '#3a4a60', [-0.15, 1.05, 0]], [box(0.05, 0.2, 0.8), '#fff2b0', [1.16, 0.6, 0]],
+        [box(2.32, 0.06, 1.17), '#e0b040', [0, 0.82, 0]], [box(0.3, 0.12, 0.9), '#c0c0c0', [1.15, 0.38, 0]],
+        [cyl(0.24, 0.24, 0.2, 10), '#1a1a1a', [-0.75, 0.24, 0.55], [Math.PI / 2, 0, 0]], [cyl(0.24, 0.24, 0.2, 10), '#1a1a1a', [0.75, 0.24, 0.55], [Math.PI / 2, 0, 0]],
+        [cyl(0.24, 0.24, 0.2, 10), '#1a1a1a', [-0.75, 0.24, -0.55], [Math.PI / 2, 0, 0]], [cyl(0.24, 0.24, 0.2, 10), '#1a1a1a', [0.75, 0.24, -0.55], [Math.PI / 2, 0, 0]],
+      ]);
+      const m = new THREE.Mesh(body, std({ metalness: 0.6, roughness: 0.25 })); m.castShadow = true; g.add(m);
+      break;
+    }
+    case 'stamp': {
+      const m = new THREE.Mesh(parts([[box(1.4, 0.35, 0.9), '#7a1424', [0, 0, 0]], [cyl(0.18, 0.22, 0.9, 10), '#5a3a1a', [0, 0.6, 0]], [sph(0.3, 10), '#5a3a1a', [0, 1.15, 0]]]), std({ roughness: 0.5 }));
+      g.add(m);
+      break;
+    }
+    case 'portal': {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.12, 8, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.6, 3), toneMapped: false }));
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.8, 28), new THREE.MeshBasicMaterial({ color: 0x2a0a4a, transparent: true, opacity: 0.75, depthWrite: false }));
+      ring.scale.y = 1.25; disc.scale.y = 1.25;
+      g.add(ring, disc);
+      break;
+    }
+    case 'foot': {
+      const m = new THREE.Mesh(parts([[box(3.4, 1.0, 1.6), '#1a1210', [0.5, 0, 0]], [box(1.6, 3.2, 1.5), '#24242c', [-0.3, 2.0, 0]], [box(3.5, 0.25, 1.65), '#3a2a20', [0.5, -0.55, 0]], [box(1.7, 0.5, 1.55), '#e8e0d0', [-0.3, 0.7, 0]]]), std({ roughness: 0.4, metalness: 0.2 }));
+      m.castShadow = true; g.add(m);
+      break;
+    }
   }
   return g;
 }

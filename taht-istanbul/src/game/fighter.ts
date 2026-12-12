@@ -31,6 +31,21 @@ export class Fighter {
   fallProtect = false;
   superJump = false;
   invisible = 0;
+  // ---- item effects (Aşama 3 items)
+  hover = 0;             // hoverboard seconds left
+  gloves = false;        // wall climbing this turn
+  gravLow = false;       // gravity belt this turn
+  umbrella = false;      // umbrella glide (with chute visual)
+  reflect = 0;           // reflects the next projectile (turns)
+  cocoon = 0;            // ice cocoon: no damage (turns)
+  absorb = 0;            // aura: damage points still absorbed
+  ghost = 0;             // ghost family: half damage (turns)
+  /** Non-playing stand-ins (decoy / clone / guard): targets that never take turns. */
+  decoy: 'decoy' | 'clone' | 'guard' | null = null;
+  /** HP at the start of the previous turn (undo). */
+  hpPrev = 100; hpNow = 100;
+  private hoverMesh: THREE.Object3D | null = null;
+  wallClimb = false;
   aiming = false;
   ride: MovingPlatform | null = null;
   rope: { ax: number; ay: number; len: number } | null = null;
@@ -45,7 +60,7 @@ export class Fighter {
   readonly id: number;
   static nextId = 0;
 
-  constructor(readonly def: CharDef, readonly team: number, familyColor: string, costume = 0) {
+  constructor(readonly def: CharDef, readonly team: number, familyColor: string, readonly costume = 0) {
     this.id = Fighter.nextId++;
     this.model = new CharacterModel(def, costume, familyColor);
     this.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.15, 24, 16), new THREE.ShaderMaterial({
@@ -97,6 +112,7 @@ export class Fighter {
 
   resetTurn(unlimited: boolean) {
     this.fuel = JET_FUEL; this.jetOn = false; this.superJump = false;
+    this.gloves = false; this.gravLow = false; this.hover = 0; this.umbrella = false;
     if (unlimited) this.fuel = 999;
   }
 
@@ -116,7 +132,9 @@ export class Fighter {
   update(dt: number, inp: Controls, ctx: GameCtx) {
     this.stateT += dt; this.hurtT -= dt; this.flipT -= dt; if (this.dropT > 0) this.dropT -= dt; if (this.climbCd > 0) this.climbCd -= dt;
     const t = ctx.terrain;
-    const G = GRAVITY * ctx.gravityMul;
+    const G = GRAVITY * ctx.gravityMul * (this.gravLow ? 0.4 : 1);
+    if (this.hover > 0) this.hover -= dt;
+    if (this.decoy && this.alive && this.state !== 'tumble' && this.state !== 'down' && this.state !== 'getup') inp = { mx: 0, my: 0, run: false, jump: false, flip: false, jet: false };
     if (!this.alive) {
       if (this.state === 'drowned') { this.vy = -1.2; this.y += this.vy * dt; }
       else { this.vy -= G * dt; this.moveY(ctx, this.vy * dt); this.vx *= 0.9; this.moveX(ctx, this.vx * dt); }
@@ -146,7 +164,8 @@ export class Fighter {
 
     const wasGround = this.onGround;
     this.onGround = this.ride !== null || this.collides(ctx, this.x, this.y - 0.06);
-    if (this.onGround) { this.airT = 0; this.chute = false; } else this.airT += dt;
+    if (this.onGround) { this.airT = 0; this.chute = false; this.umbrella = false; } else this.airT += dt;
+    if (this.cocoon > 0) { this.vx = 0; if (this.onGround) this.vy = Math.min(this.vy, 0); inp = { mx: 0, my: 0, run: false, jump: false, flip: false, jet: false }; }
 
     switch (this.state) {
       case 'climb': {
@@ -303,8 +322,33 @@ export class Fighter {
     } else if (this.jetOn && !this.onGround) {
       this.vx = clamp(this.vx + inp.mx * 10 * dt, -9, 9);
     }
-    // parachute (paraşütle süzülme)
-    if (this.chute && !this.onGround) {
+    // hoverboard: free flight close to the ground, steer with the stick
+    this.wallClimb = false;
+    if (this.hover > 0 && this.state === 'normal') {
+      const up = inp.jump ? 1 : inp.my;
+      this.vy += ((up > 0.3 ? 5 : up < -0.3 ? -4 : 0) - this.vy) * Math.min(1, dt * 6);
+      this.vx += (inp.mx * 8.5 - this.vx) * Math.min(1, dt * 4);
+      if (Math.abs(inp.mx) > 0.1) this.facing = inp.mx > 0 ? 1 : -1;
+      this.onGround = false; this.ride = null; this.chute = false;
+      if (Math.random() < 0.4) ctx.particles.glow(this.x, this.y - 0.05, 0.35, [0.4, 2.2, 2.6], 0.3, 0.4);
+    } else if (this.gloves && Math.abs(inp.mx) > 0.1 && this.state === 'normal') {
+      // climbing gloves: stick to walls and climb with up / jump
+      const dir = inp.mx > 0 ? 1 : -1;
+      if (this.collides(ctx, this.x + dir * 0.1, this.y + 0.3, this.h - 0.3)) {
+        if (inp.my > 0.3 || inp.jump) { this.vy = 4.5; this.wallClimb = true; this.vx = 0; }
+        else if (!this.onGround && this.vy < 0) { this.vy = Math.max(this.vy, -1.2); this.wallClimb = true; }
+        this.facing = dir;
+      } else if (this.vy > 0 && this.collides(ctx, this.x + dir * 0.1, this.y - 0.2, 0.5)) this.vx = dir * 3.5; // over the top
+    }
+    // parachute / umbrella (paraşütle süzülme)
+    if (this.hover > 0 && this.state === 'normal') { /* hoverboard handles vertical motion */ }
+    else if (this.wallClimb) { /* gloves */ }
+    else if (this.chute && this.umbrella && !this.onGround) {
+      this.vy -= G * dt;
+      if (this.vy < -1.3) this.vy += (-1.3 - this.vy) * Math.min(1, dt * 8);
+      this.vx += (ctx.wind * 1.2 + inp.mx * 7 - this.vx) * Math.min(1, dt * 2.5);
+      if (Math.abs(inp.mx) > 0.1) this.facing = inp.mx > 0 ? 1 : -1;
+    } else if (this.chute && !this.onGround) {
       this.vy -= G * dt;
       if (this.vy < -2.4) this.vy += (-2.4 - this.vy) * Math.min(1, dt * 8);
       this.vx += (ctx.wind * 0.9 + inp.mx * 4 - this.vx) * Math.min(1, dt * 2);
@@ -433,13 +477,25 @@ export class Fighter {
     m.jetpack.visible = this.jetOn && this.alive;
     m.thrusting = this.thrusting;
     m.chute.visible = this.chute && this.alive && !this.onGround;
-    this.shieldMesh.visible = this.shield > 0 && this.alive;
+    this.shieldMesh.visible = (this.shield > 0 || this.reflect > 0 || this.absorb > 0) && this.alive;
+    (this.shieldMesh.material as THREE.ShaderMaterial).uniforms.uC.value.setRGB(this.reflect > 0 ? 2.2 : this.absorb > 0 ? 1.8 : 0.3, this.reflect > 0 ? 1.6 : this.absorb > 0 ? 0.5 : 0.9, this.reflect > 0 ? 0.3 : this.absorb > 0 ? 2.2 : 1.6);
+    if (this.hover > 0 && this.alive) {
+      if (!this.hoverMesh) {
+        const g = new THREE.Group();
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.5), new THREE.MeshStandardMaterial({ color: 0x1a1a2a, metalness: 0.6, roughness: 0.3 }));
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.4, 2.8), toneMapped: false }));
+        glow.position.y = -0.07; g.add(deck, glow); g.position.y = -0.04;
+        this.hoverMesh = g; this.model.root.add(g);
+      }
+      this.hoverMesh.visible = true;
+    } else if (this.hoverMesh) this.hoverMesh.visible = false;
     (this.shieldMesh.material as THREE.ShaderMaterial).uniforms.uT.value = now;
     m.setOpacity(this.invisible > 0 && this.alive ? 0.28 : 1);
     let a: Parameters<CharacterModel['setAnim']>[0] = 'idle';
     let face: Parameters<CharacterModel['setFace']>[0] = this.hp < 30 ? 'sad' : 'idle';
     const sp = Math.abs(this.vx);
     if (!this.alive) { a = this.state === 'drowned' ? 'drown' : 'dead'; face = 'dizzy'; }
+    else if (this.wallClimb && this.state === 'normal') a = 'climb';
     else switch (this.state) {
       case 'victory': a = 'victory'; face = 'happy'; break;
       case 'defeat': a = 'defeat'; face = 'sad'; break;

@@ -93,7 +93,7 @@ class App {
       roomId: 'selftest', matchNo: 1, seed, hostUid: 'test-host',
       seats: [{ uid: 'test-host', name: 'Ev', team: 0 }, { uid: 'test-client', name: 'Misafir', team: 1 }],
       config: { mode: 'online', seed, turnTime: 30, matchTime: 600, waterTime: 300, hp: 100, gravity: 1, wind: true, items: true, unlimitedJet: false,
-        teams: [{ charIds: ['reis', 'bacanak', 'sosyetik'], bot: false, difficulty: 1, name: 'Turkuaz Aile · @Ev' }, { charIds: ['kuzen', 'teyze', 'gelin'], bot: false, difficulty: 1, costume: 1, name: 'Bordo Aile · @Misafir' }] },
+        teams: [{ charIds: ['riza', 'cemal', 'vedat'], bot: false, difficulty: 1, name: 'Turkuaz Aile · @Ev' }, { charIds: ['asya', 'sahin', 'sefa'], bot: false, difficulty: 1, costume: 1, name: 'Bordo Aile · @Misafir' }] },
     };
     this.startNet(plan, new LocalChannel('selftest', uid), uid);
   }

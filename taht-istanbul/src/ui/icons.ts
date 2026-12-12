@@ -1,4 +1,5 @@
 import { ITEMS, ItemCat } from '../game/items';
+import { EXTRA_SYM } from './icons2';
 
 /** Hand-drawn (canvas path) item icons: category badge + unique symbol. */
 const CAT_COL: Record<ItemCat, [string, string]> = {
@@ -169,7 +170,7 @@ export function itemIcon(key: string, size = 96): string {
   rr(g, 6, 6, 88, 44, 16); g.fillStyle = gl; g.fill();
   g.save(); g.translate(5, 5); g.scale(0.9, 0.9);
   g.lineJoin = 'round'; g.lineCap = 'round';
-  (it && it.implemented ? SYM[key] ?? lockSym : lockSym)(g);
+  (it && it.implemented ? SYM[key] ?? EXTRA_SYM[key] ?? lockSym : lockSym)(g);
   g.restore();
   rr(g, 3, 3, 94, 94, 20); g.strokeStyle = '#e8c060'; g.lineWidth = 5; g.stroke();
   rr(g, 8, 8, 84, 84, 16); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2; g.stroke();

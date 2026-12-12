@@ -6,6 +6,7 @@ import { makeFx } from './fx';
 import type { Fighter } from './fighter';
 import type { Game } from './game';
 import type { Projectile } from './projectiles';
+import { useCocoon, useDecoy, useClone, useGuards, iceStorm, antiGravity, babaCar, bailiff, swapPlaces, makePortals, tidalWave, neighbourhoodKing, darkDimension, giantFoot, timeFracture, ghostFamily, skyIsland, infinitePortal, doomClock, lastOrder } from './extraItems';
 
 export type ItemCat = 'move' | 'defense' | 'fantastic' | 'mafia' | 'strategy' | 'legend';
 export type UseMode = 'aimPower' | 'aim' | 'melee' | 'target' | 'instant' | 'toggle';
@@ -69,11 +70,14 @@ export const ITEMS: ItemDef[] = [
       audio.play('teleport');
       return true;
     } },
-  { no: 5, key: 'hoverboard', name: 'Uçan Kaykay', cat: 'move', desc: 'Aşama 3', ammo: 0, action: false, mode: 'instant', implemented: false },
+  { no: 5, key: 'hoverboard', name: 'Uçan Kaykay', cat: 'move', desc: '5 saniye alçak uçuş: joystick ile yön ver, yukarı/aşağı ile yüksel-alçal. Aksiyonu harcamaz.', ammo: 2, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { f.hover = 5; f.jetOn = false; f.chute = false; f.rope = null; if (f.state !== 'normal') f.state = 'normal'; f.vy = Math.max(f.vy, 3); audio.play('boing', 0.7, 1.4); return true; } },
   { no: 6, key: 'boots', name: 'Süper Zıplama Botları', cat: 'move', desc: 'Bu tur zıplamaların çok daha yüksek olur.', ammo: 2, action: false, mode: 'instant', implemented: true,
     use: (g, f) => { f.superJump = true; audio.play('boing'); g.particles.sparks(f.x, f.y, 14, { color: [0.4, 2.5, 1], speed: 4 }); return true; } },
-  { no: 7, key: 'gloves', name: 'Tırmanma Eldiveni', cat: 'move', desc: 'Aşama 3', ammo: 0, action: false, mode: 'instant', implemented: false },
-  { no: 8, key: 'gravbelt', name: 'Yer Çekimi Kemeri', cat: 'move', desc: 'Aşama 3', ammo: 0, action: false, mode: 'instant', implemented: false },
+  { no: 7, key: 'gloves', name: 'Tırmanma Eldiveni', cat: 'move', desc: 'Bu tur duvarlara yapışıp tırmanırsın: duvara doğru it + yukarı.', ammo: 2, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { f.gloves = true; audio.play('build', 0.4, 1.6); g.particles.sparks(f.x, f.y + 0.6, 10, { color: [2.5, 1.6, 0.4], speed: 3 }); return true; } },
+  { no: 8, key: 'gravbelt', name: 'Yer Çekimi Kemeri', cat: 'move', desc: 'Bu tur yer çekimi %60 azalır: uzun ve yüksek zıplarsın.', ammo: 2, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { f.gravLow = true; f.fallProtect = true; audio.play('boing', 0.6, 0.7); g.particles.glow(f.x, f.y + 0.6, 1.6, [1.4, 0.6, 2.6], 0.5); return true; } },
   { no: 9, key: 'pad', name: 'Zıplama Platformu', cat: 'move', desc: 'Yakındaki bir zemine zıplama platformu kur (en fazla 8 birim).', ammo: 2, action: false, mode: 'target', implemented: true, range: 8,
     use: (g, f, p) => {
       if (Math.hypot(p.tx - f.x, p.ty - f.y) > 8.5) { g.toast('Çok uzak'); return false; }
@@ -82,15 +86,19 @@ export const ITEMS: ItemDef[] = [
       g.addPad(p.tx, gy);
       return true;
     } },
-  { no: 10, key: 'umbrella', name: 'Uçan Şemsiye', cat: 'move', desc: 'Aşama 3', ammo: 0, action: false, mode: 'instant', implemented: false },
+  { no: 10, key: 'umbrella', name: 'Uçan Şemsiye', cat: 'move', desc: 'Havada açılır: paraşütten yavaş süzülür, rüzgârda uzağa gider ve yön verilebilir.', ammo: 2, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { if (f.onGround) { f.vy = 9; f.onGround = false; } f.chute = true; f.umbrella = true; f.jetOn = false; f.rope = null; audio.play('flip'); return true; } },
   // ------------------------------------------------------------------ DEFENSE
   { no: 11, key: 'shield', name: 'Enerji Kalkanı', cat: 'defense', desc: 'Bir sonraki turuna kadar hasarın %70\'ini emer ve savrulmayı azaltır.', ammo: 2, action: true, mode: 'instant', implemented: true,
     use: (g, f) => { f.shield = 1; audio.play('shield'); g.particles.sparks(f.x, f.y + 0.8, 20, { color: [0.4, 1.8, 2.5], speed: 4 }); return true; } },
-  { no: 12, key: 'reflect', name: 'Yansıtıcı Kalkan', cat: 'defense', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 13, key: 'dome', name: 'Takım Koruma Kubbesi', cat: 'defense', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 12, key: 'reflect', name: 'Yansıtıcı Kalkan', cat: 'defense', desc: 'Bir sonraki turuna kadar sana çarpan ilk mermiyi geri yollar.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { f.reflect = 1; audio.play('shield', 1, 1.3); g.particles.sparks(f.x, f.y + 0.8, 20, { color: [3, 2.2, 0.5], speed: 4 }); return true; } },
+  { no: 13, key: 'dome', name: 'Takım Koruma Kubbesi', cat: 'defense', desc: 'Bütün ailene bir sonraki turuna kadar kalkan (%70 daha az hasar).', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { for (const o of g.teams[f.team].fighters) if (o.alive) { o.shield = Math.max(o.shield, 1); g.particles.sparks(o.x, o.y + 0.8, 16, { color: [0.4, 1.8, 2.5], speed: 4 }); } audio.play('shield'); return true; } },
   { no: 14, key: 'invis', name: 'Görünmezlik', cat: 'defense', desc: 'İki tur boyunca botlar seni hedef alamaz. Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
     use: (g, f) => { f.invisible = 2; audio.play('teleport', 0.6); g.particles.puff(f.x, f.y + 0.8, 10, { color: [0.4, 0.3, 0.6], size: 0.6 }); return true; } },
-  { no: 15, key: 'cocoon', name: 'Buz Kozası', cat: 'defense', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 15, key: 'cocoon', name: 'Buz Kozası', cat: 'defense', desc: 'Buzun içine kapanırsın: bir sonraki turuna kadar hiç hasar almazsın ama hareket edemezsin.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { useCocoon(g, f); return true; } },
   { no: 16, key: 'wall', name: 'Geçici Duvar', cat: 'defense', desc: 'Dokunduğun yere 3 tur dayanan beton bir duvar ör. Aksiyonu harcamaz.', ammo: 2, action: false, mode: 'target', implemented: true, range: 14,
     use: (g, f, p) => {
       if (Math.hypot(p.tx - f.x, p.ty - f.y) > 14) { g.toast('Çok uzak'); return false; }
@@ -98,12 +106,14 @@ export const ITEMS: ItemDef[] = [
       g.addTempWall(p.tx - 0.5, p.ty, p.tx + 0.5, p.ty + 3.2);
       return true;
     } },
-  { no: 17, key: 'aura', name: 'Hasar Emici Aura', cat: 'defense', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 17, key: 'aura', name: 'Hasar Emici Aura', cat: 'defense', desc: 'Bir sonraki turuna kadar gelen ilk 40 hasarı tamamen emer.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { f.absorb = 40; audio.play('shield', 0.8, 0.7); g.particles.glow(f.x, f.y + 0.8, 2.2, [1.8, 0.5, 2.2], 0.5); return true; } },
   { no: 18, key: 'heal', name: 'Can Yenileme', cat: 'defense', desc: '+35 can (en fazla 100).', ammo: 1, action: true, mode: 'instant', implemented: true,
     use: (g, f) => { g.heal(f, 35); return true; } },
   { no: 19, key: 'fallguard', name: 'Düşme Koruması', cat: 'defense', desc: 'Bir sonraki turuna kadar düşme hasarı almazsın. Aksiyonu harcamaz.', ammo: 2, action: false, mode: 'instant', implemented: true,
     use: (g, f) => { f.fallProtect = true; audio.play('shield', 0.5); return true; } },
-  { no: 20, key: 'decoy', name: 'Sahte Karakter', cat: 'defense', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 20, key: 'decoy', name: 'Sahte Karakter', cat: 'defense', desc: 'Yanına seninle aynı görünen bir maket koyar; sen bir tur görünmez olursun. Botlar maketi hedefler.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { useDecoy(g, f); return true; } },
   // ------------------------------------------------------------------ FANTASTIC ATTACKS
   { no: 21, key: 'blackhole', name: 'Kara Delik', cat: 'fantastic', desc: 'Fırlat: durduğu yerde kara delik açılır, karakterleri çeker ve araziyi yutar.', ammo: 1, action: true, mode: 'aimPower', implemented: true,
     ballistic: { speed: 22, windK: 0.6, gravK: 1, r: 0.35, dmg: 30, blast: 2.2, bounce: 0.3, fuse: 1.6 },
@@ -117,12 +127,14 @@ export const ITEMS: ItemDef[] = [
     use: (g, f, p) => { g.meteorShower(p.tx, f); return true; } },
   { no: 24, key: 'storm', name: 'Elektrik Fırtınası', cat: 'fantastic', desc: 'Hedef bölgeye 3 yıldırım düşer, yakındakilere zincirlenir.', ammo: 1, action: true, mode: 'target', implemented: true,
     use: (g, f, p) => { g.lightningStorm(p.tx, f); return true; } },
-  { no: 25, key: 'icestorm', name: 'Buz Fırtınası', cat: 'fantastic', desc: 'Aşama 3', ammo: 0, action: true, mode: 'target', implemented: false },
+  { no: 25, key: 'icestorm', name: 'Buz Fırtınası', cat: 'fantastic', desc: 'Hedefe 6 buz sarkıtı yağar; düştükleri yerin zemini buza döner.', ammo: 1, action: true, mode: 'target', implemented: true,
+    use: (g, f, p) => { iceStorm(g, p.tx, f); return true; } },
   { no: 26, key: 'magnet', name: 'Dev Mıknatıs', cat: 'fantastic', desc: 'Hedef noktaya 2.5 sn boyunca diğer herkesi çeker.', ammo: 1, action: true, mode: 'target', implemented: true,
     use: (g, f, p) => { g.magnet(p.tx, p.ty, f); return true; } },
   { no: 27, key: 'tornado', name: 'Hortum', cat: 'fantastic', desc: 'Baktığın yöne ilerleyen hortum, yoluna çıkanı havaya savurur.', ammo: 1, action: true, mode: 'instant', implemented: true,
     use: (g, f) => { g.tornado(f); return true; } },
-  { no: 28, key: 'antigrav', name: 'Ters Yer Çekimi', cat: 'fantastic', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 28, key: 'antigrav', name: 'Ters Yer Çekimi', cat: 'fantastic', desc: 'Rakipler 2 saniye boyunca göğe düşer… sonra geri iner.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { antiGravity(g, f); return true; } },
   { no: 29, key: 'energy', name: 'Enerji Dalgası', cat: 'fantastic', desc: 'Temel saldırı. Nişan al, basılı tutarak güç topla. Rüzgârdan etkilenir.', ammo: Infinity, action: true, mode: 'aimPower', implemented: true,
     ballistic: { speed: 30, windK: 1, gravK: 1, r: 0.25, dmg: 45, blast: 2.5 },
     use: (g, f, p) => { launch(g, f, 'energy', p, ITEM('energy').ballistic!, { trail: 'energy' }); audio.play('energy'); return true; } },
@@ -137,12 +149,14 @@ export const ITEMS: ItemDef[] = [
   { no: 33, key: 'money', name: 'Para Yağmuru', cat: 'mafia', desc: 'Para çantası patlar ve etrafa patlayan deste deste para saçar.', ammo: 1, action: true, mode: 'aimPower', implemented: true,
     ballistic: { speed: 22, windK: 0.7, gravK: 1, r: 0.38, dmg: 20, blast: 1.7 },
     use: (g, f, p) => { launch(g, f, 'bag', p, ITEM('money').ballistic!, { onExplode: (q) => g.moneyRain(q.x, q.y, f), trail: 'cash' }); audio.play('shoot'); return true; } },
-  { no: 34, key: 'guards', name: 'Korumalar', cat: 'mafia', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 34, key: 'guards', name: 'Korumalar', cat: 'mafia', desc: 'İki iri koruma yanında belirir; mermilerin ve botların önüne geçerler.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => useGuards(g, f) },
   { no: 35, key: 'gulls', name: 'Martı Ordusu', cat: 'mafia', desc: 'Üç martı hedefe dalış yapar. Simit kokusu alırlarsa durdurulamazlar.', ammo: 1, action: true, mode: 'target', implemented: true,
     use: (g, f, p) => { g.gulls(p.tx, p.ty, f); return true; } },
   { no: 36, key: 'tea', name: 'Çay Molası', cat: 'mafia', desc: 'Bütün aile çay içer: yaşayan herkes +15 can.', ammo: 1, action: true, mode: 'instant', implemented: true,
     use: (g, f) => { for (const o of g.fighters) if (o.alive && o.team === f.team) g.heal(o, 15); audio.play('tea'); return true; } },
-  { no: 37, key: 'bailiff', name: 'İcra Memuru', cat: 'mafia', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 37, key: 'bailiff', name: 'İcra Memuru', cat: 'mafia', desc: 'Dokunduğun rakibin ailesinden 2 eşyaya el koyar, sana verir.', ammo: 1, action: true, mode: 'target', implemented: true,
+    use: (g, f, p) => bailiff(g, f, p.tx, p.ty) },
   { no: 38, key: 'builder', name: 'Müteahhit', cat: 'mafia', desc: 'Hedefe bir gecede kaçak kat çıkar: beton döşeme + korkuluk duvarı.', ammo: 1, action: true, mode: 'target', implemented: true,
     use: (g, f, p) => {
       g.terrain.addRect(p.tx - 3, p.ty - 0.5, p.tx + 3, p.ty, Mat.Concrete, 0);
@@ -153,14 +167,21 @@ export const ITEMS: ItemDef[] = [
     } },
   { no: 39, key: 'urban', name: 'Kentsel Dönüşüm', cat: 'mafia', desc: 'Hedefteki bölge 1 sn sonra yerle bir edilir. Büyük yıkım, az hasar.', ammo: 1, action: true, mode: 'target', implemented: true,
     use: (g, f, p) => { g.urbanRenewal(p.tx, p.ty, f); return true; } },
-  { no: 40, key: 'babacar', name: 'Baba Arabası', cat: 'mafia', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 40, key: 'babacar', name: 'Baba Arabası', cat: 'mafia', desc: 'Hızlı siyah makam arabası: yolundakileri biçer, 5 sn sonra ya da sıkışınca patlar.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => { babaCar(g, f); return true; } },
   // ------------------------------------------------------------------ STRATEGY
-  { no: 41, key: 'timestop', name: 'Zaman Durdurma', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 42, key: 'undo', name: 'Son Hamleyi Geri Alma', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 43, key: 'swap', name: 'Yer Değiştirme', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 44, key: 'clone', name: 'Klon Oluşturma', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 45, key: 'double', name: 'Çift Hamle', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
-  { no: 46, key: 'portal', name: 'Portal Oluşturma', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 41, key: 'timestop', name: 'Zaman Durdurma', cat: 'strategy', desc: 'Rakip ailelerin bir sonraki turu 12 saniye kısa olur. Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { for (const t of g.teams) if (t.index !== f.team) t.penalty = 12; audio.play('freeze', 0.8, 0.6); g.toast('Rakiplerin saati 12 sn geri alındı'); return true; } },
+  { no: 42, key: 'undo', name: 'Son Hamleyi Geri Alma', cat: 'strategy', desc: 'Ailenin son rakip turunda kaybettiği canı geri verir (ölenler dönmez). Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => { let n = 0; for (const o of g.teams[f.team].fighters) if (o.alive && o.hpPrev > o.hp) { const d = o.hpPrev - o.hp; g.heal(o, d); n += d; } if (!n) { g.toast('Geri alınacak hasar yok'); return false; } return true; } },
+  { no: 43, key: 'swap', name: 'Yer Değiştirme', cat: 'strategy', desc: 'Dokunduğun karakterle yer değiştirirsin (dost ya da rakip).', ammo: 2, action: true, mode: 'target', implemented: true,
+    use: (g, f, p) => swapPlaces(g, f, p.tx, p.ty) },
+  { no: 44, key: 'clone', name: 'Klon Oluşturma', cat: 'strategy', desc: 'Yanında 45 canlı bir klonun belirir; yok edilirse patlar.', ammo: 1, action: true, mode: 'instant', implemented: true,
+    use: (g, f) => useClone(g, f) },
+  { no: 45, key: 'double', name: 'Çift Hamle', cat: 'strategy', desc: 'Bu tur iki aksiyon yapabilirsin. Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
+    use: (g) => { if (g.actionUsed) { g.toast('Aksiyonunu zaten kullandın'); return false; } g.doubleArmed = true; audio.play('turn', 0.6, 1.3); g.toast('Çift hamle hazır'); return true; } },
+  { no: 46, key: 'portal', name: 'Portal Oluşturma', cat: 'strategy', desc: 'Yanına ve dokunduğun yere 3 tur açık kalan bir portal çifti açar. Karakterler ve mermiler geçer.', ammo: 1, action: true, mode: 'target', implemented: true,
+    use: (g, f, p) => makePortals(g, f, p.tx, p.ty) },
   { no: 47, key: 'wind', name: 'Rüzgâr Değiştirme', cat: 'strategy', desc: 'Rüzgârın yönünü tersine çevirir ve güçlendirir. Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
     use: (g) => { g.setWind(-g.wind * 1.3 || 6); audio.play('tornado', 0.4); return true; } },
   { no: 48, key: 'freeze', name: 'Zemini Dondurma', cat: 'strategy', desc: 'Hedef bölgedeki zemini buza çevirir: herkes kayar.', ammo: 1, action: true, mode: 'target', implemented: true,
@@ -173,10 +194,25 @@ export const ITEMS: ItemDef[] = [
       audio.play('build'); g.unstickAll();
       return true;
     } },
-  { no: 50, key: 'copy', name: 'Yetenek Kopyalama', cat: 'strategy', desc: 'Aşama 3', ammo: 0, action: true, mode: 'instant', implemented: false },
+  { no: 50, key: 'copy', name: 'Yetenek Kopyalama', cat: 'strategy', desc: 'Bir rakibin en son kullandığı eşyadan sana 1 tane verir. Aksiyonu harcamaz.', ammo: 1, action: false, mode: 'instant', implemented: true,
+    use: (g, f) => {
+      const keys = g.teams.filter((t) => t.index !== f.team && t.lastItem).map((t) => t.lastItem!);
+      if (!keys.length) { g.toast('Rakipler henüz eşya kullanmadı'); return false; }
+      const k = keys[0]; const team = g.teams[f.team];
+      team.ammo.set(k, (isFinite(team.ammo.get(k) ?? 0) ? (team.ammo.get(k) ?? 0) : 0) + 1);
+      g.toast(`Kopyalandı: ${ITEM(k).name}`); audio.play('pickup'); return true;
+    } },
   // ------------------------------------------------------------------ LEGENDARY
-  ...['Boğaz\'ın Gazabı', 'Mahallenin Kralı', 'Karanlık Boyut', 'Dev Mafya Babası', 'Zaman Kırılması', 'Hayalet Aile', 'Gökyüzü Adası', 'Sonsuz Portal', 'Kıyamet Saati', 'Son Emir']
-    .map((name, i): ItemDef => ({ no: 51 + i, key: 'legend' + (51 + i), name, cat: 'legend', desc: 'Aşama 3 — efsanevi, nadir yetenek.', ammo: 0, action: true, mode: 'instant', implemented: false })),
+  { no: 51, key: 'legend51', name: 'Boğaz\'ın Gazabı', cat: 'legend', desc: 'Efsanevi (kasalardan çıkar): dev dalga haritayı süpürür, rakipleri savurur, su bir an yükselir.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => { tidalWave(g, f); return true; } },
+  { no: 52, key: 'legend52', name: 'Mahallenin Kralı', cat: 'legend', desc: 'Efsanevi: bütün ailen +30 can ve kalkan kazanır.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => { neighbourhoodKing(g, f); return true; } },
+  { no: 53, key: 'legend53', name: 'Karanlık Boyut', cat: 'legend', desc: 'Efsanevi: hedefin 10 birim çevresindeki rakipler rastgele yerlere savrulur ve hasar alır.', ammo: 0, action: true, mode: 'target', implemented: true, use: (g, f, p) => darkDimension(g, f, p.tx, p.ty) },
+  { no: 54, key: 'legend54', name: 'Dev Mafya Babası', cat: 'legend', desc: 'Efsanevi: gökten dev bir ayakkabı iner, her şeyi ezer.', ammo: 0, action: true, mode: 'target', implemented: true, use: (g, f, p) => { giantFoot(g, f, p.tx); return true; } },
+  { no: 55, key: 'legend55', name: 'Zaman Kırılması', cat: 'legend', desc: 'Efsanevi: bütün rakipler bir sonraki turlarını kaybeder.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => { timeFracture(g, f); return true; } },
+  { no: 56, key: 'legend56', name: 'Hayalet Aile', cat: 'legend', desc: 'Efsanevi: ailen 2 tur yarı hasar alır, botlar göremez.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => { ghostFamily(g, f); return true; } },
+  { no: 57, key: 'legend57', name: 'Gökyüzü Adası', cat: 'legend', desc: 'Efsanevi: dokunduğun yere havada bir ada kurulur ve üstüne ışınlanırsın.', ammo: 0, action: true, mode: 'target', implemented: true, use: (g, f, p) => skyIsland(g, f, p.tx, p.ty) },
+  { no: 58, key: 'legend58', name: 'Sonsuz Portal', cat: 'legend', desc: 'Efsanevi: dokunduğun rakip gökyüzüne fırlatılır ve 30 hasar alır.', ammo: 0, action: true, mode: 'target', implemented: true, use: (g, f, p) => infinitePortal(g, f, p.tx, p.ty) },
+  { no: 59, key: 'legend59', name: 'Kıyamet Saati', cat: 'legend', desc: 'Efsanevi: ani ölüm hemen başlar (su yükselir); ailen +20 can alır.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => { doomClock(g, f); return true; } },
+  { no: 60, key: 'legend60', name: 'Son Emir', cat: 'legend', desc: 'Efsanevi: ailenin yaşayan herkesi en yakın rakibe aynı anda ateş eder.', ammo: 0, action: true, mode: 'instant', implemented: true, use: (g, f) => lastOrder(g, f) },
 ];
 
 export const ITEM = (key: string) => ITEMS.find((i) => i.key === key)!;
