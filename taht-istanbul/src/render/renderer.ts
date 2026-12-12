@@ -100,6 +100,21 @@ export class SceneLights {
     this.rim.position.set(40, 20, -40);
     scene.add(this.rim);
   }
+  /** Re-tints the lights for a map's time of day. */
+  setSky(sky: string) {
+    const P: Record<string, [number, number, number, number, number, number, number]> = {
+      // hemi sky, hemi ground, hemi int, sun colour, sun int, rim colour, rim int
+      sunset: [0x8a78d0, 0x3a2838, 1.1, 0xffb890, 2.0, 0xff70a0, 0.9],
+      day: [0xb8d4ff, 0x6a5a48, 1.35, 0xfff2dc, 2.3, 0x9ad0ff, 0.5],
+      night: [0x4a5aa0, 0x1a1428, 0.75, 0x8aa0ff, 0.9, 0xff40c0, 0.9],
+      dawn: [0xa0a8e0, 0x4a3a40, 1.15, 0xffd0a8, 1.8, 0xffa0b0, 0.6],
+      storm: [0x8a929e, 0x3a3a40, 1.0, 0xc8ccd8, 1.2, 0x8090a0, 0.4],
+    };
+    const v = P[sky] ?? P.sunset;
+    this.hemi.color.setHex(v[0]); this.hemi.groundColor.setHex(v[1]); this.hemi.intensity = v[2];
+    this.sun.color.setHex(v[3]); this.sun.intensity = v[4];
+    this.rim.color.setHex(v[5]); this.rim.intensity = v[6];
+  }
   follow(x: number, y: number, halfW: number, halfH: number) {
     const s = this.sun;
     s.target.position.set(x, y, 0);

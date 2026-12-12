@@ -9,6 +9,18 @@ import { parts, box, cyl, sph } from './props';
  * crossing the Bosphorus and flocks of seagulls. Fog keeps it visually
  * separate from the playable foreground.
  */
+export type SkyName = 'sunset' | 'day' | 'night' | 'dawn' | 'storm';
+/** Sky palettes (linear-ish rgb as hex) per time of day. */
+const SKIES: Record<SkyName, { top: number; mid: number; low: number; hor: number; sun: number; stars: number; tint: [number, number, number] }> = {
+  sunset: { top: 0x1a1242, mid: 0x5c2970, low: 0xeb5c7a, hor: 0xff9e66, sun: 0.36, stars: 1, tint: [1, 1, 1] },
+  day: { top: 0x2a5aa8, mid: 0x4a8ad0, low: 0x9ccbec, hor: 0xe8e4d0, sun: 0.75, stars: 0, tint: [1.5, 1.85, 2.1] },
+  night: { top: 0x04061a, mid: 0x0c1438, low: 0x1e2a5a, hor: 0x5a4a7a, sun: 0.12, stars: 1.6, tint: [0.45, 0.5, 0.75] },
+  dawn: { top: 0x26386a, mid: 0x6a6aa0, low: 0xe0a0a0, hor: 0xffd0a0, sun: 0.28, stars: 0.4, tint: [1.25, 1.2, 1.35] },
+  storm: { top: 0x1a1e26, mid: 0x30363f, low: 0x5a606a, hor: 0x8a8a8a, sun: 0.5, stars: 0, tint: [0.9, 0.95, 1] },
+};
+
+const hex3 = (h: number) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+
 export class Background {
   readonly group = new THREE.Group();
   private sky: THREE.Mesh;
@@ -19,27 +31,25 @@ export class Background {
   private time = 0;
   readonly centerX: number;
 
-  constructor(opts: { centerX?: number; width?: number; quality: number; menu?: boolean } = { quality: 2 }) {
+  constructor(opts: { centerX?: number; width?: number; quality: number; menu?: boolean; sky?: SkyName } = { quality: 2 }) {
+    const pal = SKIES[opts.sky ?? 'sunset'];
     const cx = (this.centerX = opts.centerX ?? WORLD_W / 2);
     const width = opts.width ?? WORLD_W + 600;
     const r = new RNG(7);
     // ---------------- sky
     const skyMat = new THREE.ShaderMaterial({
       depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector2(0.62, 0.36) } },
+      uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector2(0.62, pal.sun) }, uTop: { value: hex3(pal.top) }, uMid: { value: hex3(pal.mid) }, uLow: { value: hex3(pal.low) }, uHor: { value: hex3(pal.hor) }, uStars: { value: pal.stars } },
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
       fragmentShader: `
-        varying vec2 vUv; uniform float uTime; uniform vec2 uSun;
+        varying vec2 vUv; uniform float uTime; uniform vec2 uSun; uniform vec3 uTop, uMid, uLow, uHor; uniform float uStars;
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
         float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*n(p); p*=2.03; a*=0.5;} return s; }
         void main(){
           float y = vUv.y;
-          vec3 top = vec3(0.10,0.07,0.26);
-          vec3 mid = vec3(0.36,0.16,0.44);
-          vec3 low = vec3(0.92,0.36,0.48);
-          vec3 hor = vec3(1.0,0.62,0.40);
+          vec3 top = uTop, mid = uMid, low = uLow, hor = uHor;
           vec3 c = mix(hor, low, smoothstep(0.0,0.18,y));
           c = mix(c, mid, smoothstep(0.15,0.45,y));
           c = mix(c, top, smoothstep(0.45,0.95,y));
@@ -56,7 +66,7 @@ export class Background {
           c = mix(c, cc, cm*0.75);
           // stars high up
           float st = step(0.9975, h(floor(vUv*vec2(900.0,300.0))));
-          c += st * smoothstep(0.6,0.95,y) * 0.8;
+          c += st * smoothstep(0.6,0.95,y) * 0.8 * uStars;
           gl_FragColor = vec4(c,1.0);
         }`,
     });
@@ -72,6 +82,7 @@ export class Background {
     const mid = this.skyline(r, width * 1.3, 0x4b3466, 0x6a4a80, 1.6, 0.7);
     mid.position.set(cx + 60, 0, -330);
     this.group.add(mid);
+    for (const m of [far, mid]) (m.material as THREE.MeshBasicMaterial).color.setRGB(...pal.tint);
 
     // ---------------- Galata Tower (background landmark like the reference)
     const tower = this.galataTower();
@@ -93,6 +104,7 @@ export class Background {
       lights.setMatrixAt(i, this.tmpM);
     }
     lights.frustumCulled = false;
+    lights.visible = pal.stars > 0;
     this.group.add(lights);
 
     // ---------------- ferries (vapur)

@@ -3,7 +3,8 @@ import { ITEMS, CAT_NAMES, ItemCat } from '../game/items';
 import { itemIcon, UI_SVG } from './icons';
 import { settings, saveSettings, QUALITY_NAMES, Quality } from '../core/settings';
 import { audio } from '../audio/audio';
-import { MatchConfig, DEFAULT_CONFIG, TeamConfig } from '../game/game';
+import { MatchConfig, DEFAULT_CONFIG, TeamConfig, RULES, RuleId } from '../game/game';
+import { mapPicker, pickMap } from './mapPicker';
 
 const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
@@ -123,11 +124,11 @@ export class Menu {
   private quickPlay() {
     const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
     const theirs = this.randomChars(3, mine);
-    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), mode: 'bot', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: theirs, bot: true, difficulty: 1 }] });
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), mode: 'bot', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: theirs, bot: true, difficulty: 1 }] });
   }
   private training() {
     const mine = [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar])];
-    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), unlimitedJet: true, mode: 'training', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: this.randomChars(3, mine), bot: true, difficulty: 0 }] });
+    this.cb.start({ ...DEFAULT_CONFIG, ...this.devTimes(), map: pickMap('random'), unlimitedJet: true, mode: 'training', teams: [{ charIds: mine, bot: false, difficulty: 1, costume: settings.costume }, { charIds: this.randomChars(3, mine), bot: true, difficulty: 0 }] });
   }
   private devTimes(): Partial<MatchConfig> { return settings.devMode ? { matchTime: 60, waterTime: 60 } : {}; }
 
@@ -135,7 +136,7 @@ export class Menu {
     const st = {
       n: 2,
       teams: [0, 1, 2, 3].map((i) => ({ bot: mode === 'bot' ? i > 0 : false, diff: 1, chars: [] as string[] })),
-      turn: 30, match: settings.devMode ? 1 : 10, water: settings.devMode ? 1 : 5, hp: 100, grav: 1, wind: true, items: true, jet: false,
+      map: 'random', rules: 'classic' as RuleId, turn: 30, match: settings.devMode ? 1 : 10, water: settings.devMode ? 1 : 5, hp: 100, grav: 1, wind: true, items: true, jet: false,
     };
     const used = new Set<string>();
     st.teams.forEach((t, i) => { t.chars = i === 0 ? [settings.selectedChar, ...this.randomChars(2, [settings.selectedChar, ...used])] : this.randomChars(3, [...used]); t.chars.forEach((c) => used.add(c)); });
@@ -193,14 +194,19 @@ export class Menu {
         tog('Ekipmanlar', () => st.items, (v) => (st.items = v)),
         tog('Sınırsız jetpack', () => st.jet, (v) => (st.jet = v)),
       );
-      body.append(el('div', '', '<small style="opacity:.7">Harita: Galata Çatıları (diğer 11 harita Aşama 3’te)</small>'), opts);
+      body.append(mapPicker(() => st.map, (v) => { st.map = v; render(); }));
+      const rs = el('div', 'opt'); rs.append(el('span', '', 'Mod'));
+      const rseg = el('div', 'seg');
+      for (const r of RULES) { const b = el('button', st.rules === r.id ? 'on' : '', r.name); b.title = r.desc; b.onclick = () => { st.rules = r.id; render(); }; rseg.append(b); }
+      rs.append(rseg);
+      body.append(rs, el('div', '', `<small style="opacity:.7">${RULES.find((r) => r.id === st.rules)!.desc}</small>`), opts);
     };
     render();
     this.openScreen(mode === 'local' ? 'Aynı Cihazda Maç' : 'Özel Maç', body, [this.btn('Başlat', 'primary', () => {
       const teams: TeamConfig[] = st.teams.slice(0, st.n).map((t, i) => ({ charIds: t.chars, bot: t.bot, difficulty: t.diff, costume: i === 0 ? settings.costume : i % 2 }));
       if (!teams.some((t) => !t.bot)) teams[0].bot = false;
       this.closeScreen();
-      this.cb.start({ ...DEFAULT_CONFIG, mode: mode === 'local' ? 'local' : 'bot', teams, turnTime: st.turn, matchTime: st.match * 60, waterTime: st.water * 60, hp: st.hp, gravity: st.grav, wind: st.wind, items: st.items, unlimitedJet: st.jet });
+      this.cb.start({ ...DEFAULT_CONFIG, mode: mode === 'local' ? 'local' : 'bot', teams, map: pickMap(st.map), rules: st.rules, turnTime: st.turn, matchTime: st.match * 60, waterTime: st.water * 60, hp: st.hp, gravity: st.grav, wind: st.wind, items: st.items, unlimitedJet: st.jet });
     })]);
   }
 

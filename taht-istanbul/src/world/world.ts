@@ -3,7 +3,7 @@ import { Terrain } from './terrain';
 import { TerrainRenderer } from './terrainMesh';
 import { Props, LightPool } from './props';
 import { defineProps } from './propLibrary';
-import { buildGalata } from './galata';
+import { mapById, MapDef } from './maps';
 import { Background } from './background';
 import { Water } from './water';
 import { buildBackdrop } from './backdrop';
@@ -20,19 +20,23 @@ export class World {
   readonly data: MapData;
   readonly lightPool: LightPool;
   readonly group = new THREE.Group();
+  readonly def: MapDef;
 
-  constructor(readonly scene: THREE.Scene, quality: number) {
+  constructor(readonly scene: THREE.Scene, quality: number, mapId?: string) {
+    this.def = mapById(mapId);
     this.props = new Props(this.terrain);
     defineProps(this.props);
-    this.data = buildGalata(this.terrain, this.props);
+    this.data = this.def.build(this.terrain, this.props);
     this.props.finalize();
     this.terrain.dirty.clear();
     this.terrainRenderer = new TerrainRenderer(this.terrain, quality);
     this.terrainRenderer.update(-1);
-    this.background = new Background({ quality });
+    this.background = new Background({ quality, sky: this.def.sky });
     this.water = new Water(SEA_LEVEL);
     this.lightPool = new LightPool(scene, this.props, [2, 4, 6, 8][quality]);
-    this.group.add(buildBackdrop(16), this.background.group, this.terrainRenderer.group, this.props.group, this.water.group);
+    const bd = this.def.backdrop;
+    if (bd) this.group.add(buildBackdrop(bd[0], bd[1], bd[2]));
+    this.group.add(this.background.group, this.terrainRenderer.group, this.props.group, this.water.group);
     scene.add(this.group);
   }
 

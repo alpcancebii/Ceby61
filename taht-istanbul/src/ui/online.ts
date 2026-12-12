@@ -2,7 +2,9 @@ import { sb, rt, SbError } from '../net/supa';
 import { NetChannel, RealtimeChannel } from '../net/channel';
 import type { MatchPlan, Seat } from '../net/sync';
 import { CHARACTERS, FAMILIES, charById } from '../game/characters';
-import { DEFAULT_CONFIG, TeamConfig } from '../game/game';
+import { DEFAULT_CONFIG, TeamConfig, RULES, RuleId } from '../game/game';
+import { MAPS } from '../world/maps';
+import { mapPicker, mapName } from './mapPicker';
 import { RNG } from '../core/rng';
 import { settings } from '../core/settings';
 import { audio } from '../audio/audio';
@@ -12,7 +14,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 
 export interface RoomMember { id: string; username: string; code: string; ready: boolean; family: number; chars: string; joined_at: string; stale: boolean }
 export interface Room {
-  id: string; code: string; name: string; leader_id: string; max_players: number; map: string; turn_time: number; team_size: number;
+  id: string; code: string; name: string; leader_id: string; max_players: number; map: string; rules?: RuleId; turn_time: number; team_size: number;
   visibility: 'public' | 'private' | 'friends'; status: 'lobby' | 'playing' | 'closed'; seed: number; match_no: number; members: RoomMember[];
 }
 interface ChatMsg { id?: number; user_id: string; kind: string; body: string; u: string }
@@ -166,7 +168,7 @@ export class Online {
 
   private createScreen() {
     const body = el('div', 'netform');
-    const st = { max: 2, vis: 'private' as Room['visibility'], turn: 30, team: 3 };
+    const st = { max: 2, vis: 'private' as Room['visibility'], turn: 30, team: 3, map: 'random', rules: 'classic' as RuleId };
     const name = this.input('Oda adı', 'text', `${this.me?.username ?? ''} odası`); name.maxLength = 24;
     const opt = (label: string, vals: [string, any][], get: () => any, set: (v: any) => void) => {
       const row = el('div', 'netopt'); row.append(el('span', '', label));
@@ -179,10 +181,16 @@ export class Online {
       opt('Görünürlük', [['Kodla', 'private'], ['Arkadaşlar', 'friends'], ['Herkese açık', 'public']], () => st.vis, (v) => (st.vis = v)),
       opt('Hamle süresi', [['20 sn', 20], ['30 sn', 30], ['45 sn', 45]], () => st.turn, (v) => (st.turn = v)),
       opt('Aile başına', [['1', 1], ['2', 2], ['3', 3]], () => st.team, (v) => (st.team = v)),
-      el('p', '', '<small>Harita: Galata Çatıları. Odayı kuran kişinin cihazı maçı yönetir (ev sahibi); bağlantısı iyi olan kurmalı.</small>'));
+      opt('Mod', RULES.map((r) => [r.name, r.id] as [string, any]), () => st.rules, (v) => (st.rules = v)));
+    const mp = el('div'); const drawMap = () => { mp.innerHTML = ''; mp.append(mapPicker(() => st.map, (v) => { st.map = v; drawMap(); })); }; drawMap();
+    body.append(mp, el('p', '', '<small>Odayı kuran kişinin cihazı maçı yönetir (ev sahibi); bağlantısı iyi olan kurmalı.</small>'));
     const box = el('div', 'netmsg'); body.append(box);
     this.open_('Oda Kur', body, [this.btn('Odayı Kur', 'primary', async () => {
-      try { const r = await sb.rpc<Room>('taht_create_room', { p_name: name.value, p_max: st.max, p_visibility: st.vis, p_turn: st.turn, p_team: st.team }); this.enter(r); }
+      try {
+        let r = await sb.rpc<Room>('taht_create_room', { p_name: name.value, p_max: st.max, p_visibility: st.vis, p_turn: st.turn, p_team: st.team });
+        if (st.map !== 'galata' || st.rules !== 'classic') r = await sb.rpc<Room>('taht_update_room', { p_room: r.id, p: { map: st.map, rules: st.rules } }).catch(() => r);
+        this.enter(r);
+      }
       catch (e: any) { this.msg(box, e.message); }
     })]);
   }
@@ -211,7 +219,7 @@ export class Online {
       body.innerHTML = '';
       if (!list.length) body.append(el('p', '', 'Şu an katılabileceğin açık oda yok. Bir oda kurup kodunu arkadaşlarınla paylaşabilirsin.'));
       for (const r of list) {
-        const row = el('div', 'netrow', `<div><b>${esc(r.name)}</b><small>@${esc(r.leader)} · ${r.n}/${r.max} oyuncu · ${r.turn} sn · aile başına ${r.team}${r.vis === 'friends' ? ' · arkadaş odası' : ''}</small></div>`);
+        const row = el('div', 'netrow', `<div><b>${esc(r.name)}</b><small>@${esc(r.leader)} · ${r.n}/${r.max} oyuncu · ${esc(mapName(r.map || 'galata'))} · ${r.turn} sn · aile başına ${r.team}${r.vis === 'friends' ? ' · arkadaş odası' : ''}</small></div>`);
         row.append(this.btn('Katıl', 'primary', async () => { try { this.enter(await sb.rpc<Room>('taht_join_room', { p_room: r.id })); } catch (e: any) { this.errorScreen(e.message); } }));
         body.append(row);
       }
@@ -329,7 +337,7 @@ export class Online {
     head.append(code);
     p.append(head);
     const conn = rt.connected && this.ch?.ready;
-    p.append(el('div', 'lobbysub', `${r.members.length}/${r.max_players} oyuncu · ${r.turn_time} sn hamle · aile başına ${r.team_size} · ${r.visibility === 'public' ? 'herkese açık' : r.visibility === 'friends' ? 'arkadaşlar' : 'sadece kodla'} · <span class="${conn ? 'ok' : 'bad'}">${conn ? 'canlı bağlantı' : 'bağlanıyor…'}</span>${r.status === 'playing' ? ' · <b>maç sürüyor</b>' : ''}`));
+    p.append(el('div', 'lobbysub', `${r.members.length}/${r.max_players} oyuncu · ${esc(mapName(r.map || 'galata'))} · ${esc(RULES.find((x) => x.id === r.rules)?.name ?? 'Klasik')} · ${r.turn_time} sn hamle · aile başına ${r.team_size} · ${r.visibility === 'public' ? 'herkese açık' : r.visibility === 'friends' ? 'arkadaşlar' : 'sadece kodla'} · <span class="${conn ? 'ok' : 'bad'}">${conn ? 'canlı bağlantı' : 'bağlanıyor…'}</span>${r.status === 'playing' ? ' · <b>maç sürüyor</b>' : ''}`));
     const grid = el('div', 'lobbygrid');
     const mem = el('div', 'members');
     r.members.forEach((m, i) => {
@@ -381,7 +389,7 @@ export class Online {
 
   private roomSettings() {
     const r = this.room; if (!r) return;
-    const st = { max: r.max_players, vis: r.visibility, turn: r.turn_time, team: r.team_size };
+    const st = { max: r.max_players, vis: r.visibility, turn: r.turn_time, team: r.team_size, map: r.map || 'galata', rules: (r.rules || 'classic') as RuleId };
     const body = el('div', 'netform');
     const opt = (label: string, vals: [string, any][], get: () => any, set: (v: any) => void) => {
       const row = el('div', 'netopt'); row.append(el('span', '', label));
@@ -393,9 +401,12 @@ export class Online {
       opt('Oyuncu', [['2', 2], ['3', 3], ['4', 4]], () => st.max, (v) => (st.max = v)),
       opt('Görünürlük', [['Kodla', 'private'], ['Arkadaşlar', 'friends'], ['Herkese açık', 'public']], () => st.vis, (v) => (st.vis = v)),
       opt('Hamle süresi', [['20 sn', 20], ['30 sn', 30], ['45 sn', 45]], () => st.turn, (v) => (st.turn = v)),
-      opt('Aile başına', [['1', 1], ['2', 2], ['3', 3]], () => st.team, (v) => (st.team = v)));
+      opt('Aile başına', [['1', 1], ['2', 2], ['3', 3]], () => st.team, (v) => (st.team = v)),
+      opt('Mod', RULES.map((x) => [x.name, x.id] as [string, any]), () => st.rules, (v) => (st.rules = v)));
+    const mp = el('div'); const drawMap = () => { mp.innerHTML = ''; mp.append(mapPicker(() => st.map, (v) => { st.map = v; drawMap(); })); }; drawMap();
+    body.append(mp);
     this.open_('Oda Ayarları', body, [this.btn('Kaydet', 'primary', async () => {
-      try { this.room = await sb.rpc<Room>('taht_update_room', { p_room: r.id, p: { max: st.max, visibility: st.vis, turn: st.turn, team: st.team } }); this.poke(); this.close(); this.renderLobby(); }
+      try { this.room = await sb.rpc<Room>('taht_update_room', { p_room: r.id, p: { max: st.max, visibility: st.vis, turn: st.turn, team: st.team, map: st.map, rules: st.rules } }); this.poke(); this.close(); this.renderLobby(); }
       catch (e: any) { this.toastLobby(e.message); }
     })]);
   }
@@ -477,9 +488,11 @@ export function planFromRoom(r: Room): MatchPlan {
     ids.forEach((c) => used.add(c));
     return { charIds: ids, bot: false, difficulty: 1, costume: i % 2, name: `${FAMILIES[i % FAMILIES.length].name} · @${m.username}` };
   });
+  // 'random' resolves from the match seed, so every device lands on the same district
+  const map = MAPS.some((m) => m.id === r.map) ? r.map : MAPS[(r.seed >>> 0) % MAPS.length].id;
   return {
     roomId: r.id, matchNo: r.match_no, seed: r.seed >>> 0, hostUid: r.leader_id, seats,
-    config: { ...DEFAULT_CONFIG, mode: 'online', seed: r.seed >>> 0, teams, turnTime: r.turn_time },
+    config: { ...DEFAULT_CONFIG, mode: 'online', seed: r.seed >>> 0, teams, turnTime: r.turn_time, map, rules: RULES.some((x) => x.id === r.rules) ? r.rules : 'classic' },
   };
 }
 

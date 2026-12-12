@@ -109,4 +109,38 @@ export function defineProps(p: Props) {
   p.define('cone', parts([[cyl(0.04, 0.25, 0.6, 8), '#ff6a10', [0, 0.3, 0]], [cyl(0.2, 0.2, 0.08, 8), '#eee', [0, 0.32, 0]], [box(0.55, 0.05, 0.55), '#222', [0, 0.025, 0]]]), std());
   p.define('pipe', parts([[cyl(0.5, 0.5, 2.5, 12), '#5a5a5a', [0, 0, 0], [0, 0, Math.PI / 2]]]), std({ metalness: 0.4 }));
   p.define('waterfall', new THREE.PlaneGeometry(2.2, 6), new THREE.MeshBasicMaterial({ color: 0x8fe8f0, transparent: true, opacity: 0.55, toneMapped: false }), false);
+
+  // ---- props for the other districts
+  const sign = (key: string, text: string, bg: string, fg: string, w = 4) =>
+    p.define(key, new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: signTex(text, bg, fg), toneMapped: false }), false);
+  sign('signCarsi', 'ÇARŞI', '#3a2a08', '#ffd76a');
+  sign('signIskele', 'İSKELE', '#0a2a4a', '#8fe0ff');
+  sign('signBalik', 'BALIKÇI', '#0a3a3a', '#a0fff0');
+  sign('signHan', 'ESKİ HAN', '#3a1020', '#ffb0c0');
+  sign('signOtel', 'OTEL', '#2a0a3a', '#ff7ae0', 3);
+  sign('signPazar', 'SEMT PAZARI', '#1a3a0a', '#d0ff7a', 5);
+  sign('signAda', 'ADA İSKELESİ', '#0a2a4a', '#ffffff', 5);
+  sign('signDepo', 'DEPO 7', '#2a2a2a', '#ffcf40', 3);
+  sign('signMahalle', 'MAHALLE', '#3a1410', '#ffe0a0', 4);
+  sign('signNeon', 'GECE', '#14002a', '#ff5ad0', 3);
+  p.define('stall', parts([
+    [box(2.6, 0.9, 1.0), '#8a5a30', [0, 0.45, 0]], [box(0.08, 2.4, 0.08), '#5a3a1a', [-1.25, 1.2, 0.45]], [box(0.08, 2.4, 0.08), '#5a3a1a', [1.25, 1.2, 0.45]],
+    [box(2.9, 0.12, 1.4), '#d04040', [0, 2.4, 0.1]], [box(2.9, 0.3, 0.05), '#f0f0e0', [0, 2.25, 0.8]],
+    [sph(0.18, 6), '#ff8a20', [-0.8, 1.05, 0.1]], [sph(0.18, 6), '#ffd020', [-0.4, 1.05, 0.2]], [sph(0.18, 6), '#60c040', [0.1, 1.05, 0.1]], [sph(0.18, 6), '#d02030', [0.6, 1.05, 0.2]],
+  ]), std());
+  p.define('container', parts([[box(6, 2.6, 2.4), '#c04030', [0, 1.3, 0]], ...[-2.4, -1.2, 0, 1.2, 2.4].map((x) => [box(0.1, 2.5, 2.42), '#902a20', [x, 1.3, 0]] as any)]), std({ metalness: 0.3 }));
+  p.define('containerB', parts([[box(6, 2.6, 2.4), '#2a6aa0', [0, 1.3, 0]], ...[-2.4, -1.2, 0, 1.2, 2.4].map((x) => [box(0.1, 2.5, 2.42), '#1a4a78', [x, 1.3, 0]] as any)]), std({ metalness: 0.3 }));
+  p.define('bollard', parts([[cyl(0.22, 0.28, 0.6, 8), '#2a2a2a', [0, 0.3, 0]], [cyl(0.3, 0.3, 0.1, 8), '#2a2a2a', [0, 0.62, 0]]]), std({ metalness: 0.5 }));
+  p.define('boat', parts([
+    [box(5, 0.9, 1.6), '#f0ece0', [0, 0.45, 0]], [box(5.2, 0.2, 1.7), '#2a5aa0', [0, 0.1, 0]], [box(2, 1, 1.2), '#e8e0d0', [-0.4, 1.4, 0]], [box(0.1, 2.4, 0.1), '#555', [1.2, 2, 0]], [box(1.8, 0.3, 0.05), '#d03030', [-0.4, 1.95, 0.62]],
+  ]), std());
+  p.define('tree', parts([[cyl(0.18, 0.25, 2.4, 6), '#5a3a20', [0, 1.2, 0]], [sph(1.2, 7), '#3d7a35', [0, 2.9, 0]], [sph(0.9, 6), '#2f6a2a', [0.7, 2.5, 0.2]], [sph(0.85, 6), '#4a8a3a', [-0.6, 3.3, -0.1]]]), std());
+  p.define('cypress', parts([[cyl(0.12, 0.15, 1, 5), '#4a3020', [0, 0.5, 0]], [cyl(0.05, 0.7, 5.5, 7), '#1f4a25', [0, 3.6, 0]]]), std());
+  p.define('domeDecor', parts([[sph(2.2, 14), '#8a9aa8', [0, 0, 0]], [cyl(0.06, 0.06, 1.2, 4), '#d9a640', [0, 2.6, 0]], [sph(0.15, 6), '#d9a640', [0, 3.2, 0]]]), std({ metalness: 0.4, roughness: 0.4 }));
+  p.define('carpetHang', parts([[box(1.6, 2.4, 0.04), '#9a2030', [0, 0, 0]], [box(1.3, 2.0, 0.05), '#d9a640', [0, 0, 0.01]], [box(1.0, 1.6, 0.06), '#5a1a40', [0, 0, 0.02]]]), std());
+  p.define('lanternHang', parts([[cyl(0.02, 0.02, 0.6, 4), '#222', [0, 0.3, 0]], [sph(0.28, 8), '#e05a20', [0, -0.1, 0]], [sph(0.2, 8), '#30a0c0', [0.5, -0.05, 0]], [sph(0.2, 8), '#d0c020', [-0.5, -0.05, 0]]]), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  p.define('neonBar', new THREE.PlaneGeometry(3, 0.18), glow(0xff40c0, 2.2), false);
+  p.define('neonBarB', new THREE.PlaneGeometry(3, 0.18), glow(0x40e0ff, 2.2), false);
+  p.define('buoy', parts([[cyl(0.35, 0.45, 0.8, 10), '#e04020', [0, 0.4, 0]], [box(0.8, 0.15, 0.8), '#f0f0f0', [0, 0.5, 0]]]), std());
+  p.define('rock', parts([[sph(1, 6), '#6a6070', [0, 0.4, 0]], [sph(0.7, 5), '#5a5060', [0.8, 0.2, 0.3]]]), std({ roughness: 1 }));
 }

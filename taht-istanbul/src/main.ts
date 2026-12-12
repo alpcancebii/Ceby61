@@ -1,3 +1,4 @@
+import { mapName } from './ui/mapPicker';
 import './ui/styles.css';
 import { Renderer } from './render/renderer';
 import { settings, saveSettings } from './core/settings';
@@ -92,7 +93,7 @@ class App {
     const plan: MatchPlan = {
       roomId: 'selftest', matchNo: 1, seed, hostUid: 'test-host',
       seats: [{ uid: 'test-host', name: 'Ev', team: 0 }, { uid: 'test-client', name: 'Misafir', team: 1 }],
-      config: { mode: 'online', seed, turnTime: 30, matchTime: 600, waterTime: 300, hp: 100, gravity: 1, wind: true, items: true, unlimitedJet: false,
+      config: { mode: 'online', seed, map: new URLSearchParams(location.search).get('map') || 'galata', turnTime: 30, matchTime: 600, waterTime: 300, hp: 100, gravity: 1, wind: true, items: true, unlimitedJet: false,
         teams: [{ charIds: ['riza', 'cemal', 'vedat'], bot: false, difficulty: 1, name: 'Turkuaz Aile · @Ev' }, { charIds: ['asya', 'sahin', 'sefa'], bot: false, difficulty: 1, costume: 1, name: 'Bordo Aile · @Misafir' }] },
     };
     this.startNet(plan, new LocalChannel('selftest', uid), uid);
@@ -134,7 +135,7 @@ class App {
     this.endMatch();
     this.lastCfg = cfg;
     this.menu.hide();
-    const loading = el('div', 'loading', '<h2 class="goldtext serif">Galata Çatıları hazırlanıyor…</h2><div class="bar"><i></i></div>');
+    const loading = el('div', 'loading', `<h2 class="goldtext serif">${mapName(cfg.map ?? 'galata')} hazırlanıyor…</h2><div class="bar"><i></i></div>`);
     document.body.append(loading);
     setTimeout(() => {
       this.renderer.applyQuality();

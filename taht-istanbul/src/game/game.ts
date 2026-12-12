@@ -24,6 +24,24 @@ export interface MatchConfig {
   mode: 'bot' | 'local' | 'training' | 'online';
   /** Same seed on every client of an online match → identical spawn layout, first team and winds. */
   seed?: number;
+  /** Map id from MAPS (default 'galata'). */
+  map?: string;
+  /** Rule set (see RULES). */
+  rules?: RuleId;
+}
+export type RuleId = 'classic' | 'sudden' | 'chaos' | 'moon' | 'onehit';
+export const RULES: { id: RuleId; name: string; desc: string; apply: (c: MatchConfig) => void }[] = [
+  { id: 'classic', name: 'Klasik', desc: 'Ayarladığın kurallar.', apply: () => {} },
+  { id: 'sudden', name: 'Ani Ölüm', desc: 'Su ilk saniyeden yükselir, can 60.', apply: (c) => { c.matchTime = 1; c.waterTime = Math.min(c.waterTime, 180); c.hp = 60; } },
+  { id: 'chaos', name: 'Kaos Sandığı', desc: 'Her tur sandık düşer, efsanevi şansı yüksek.', apply: (c) => { c.items = true; } },
+  { id: 'moon', name: 'Ay Modu', desc: 'Az yer çekimi, sınırsız jetpack.', apply: (c) => { c.gravity = 0.5; c.unlimitedJet = true; } },
+  { id: 'onehit', name: 'Tek Darbe', desc: 'Can 25: her isabet ölümcül olabilir.', apply: (c) => { c.hp = 25; } },
+];
+/** Returns a copy of the config with its rule set applied. */
+export function withRules(c: MatchConfig): MatchConfig {
+  const out = { ...c };
+  (RULES.find((r) => r.id === c.rules) ?? RULES[0]).apply(out);
+  return out;
 }
 /** How this client takes part: 'local' (offline), 'host' (runs the simulation online), 'client' (mirrors the host). */
 export type NetRole = 'local' | 'host' | 'client';
@@ -128,10 +146,13 @@ export class Game implements GameCtx {
   doubleArmed = false;
 
   constructor(readonly config: MatchConfig, readonly events: GameEvents) {
+    this.config = config = withRules(config);
     this.rng = new RNG(config.seed !== undefined ? config.seed >>> 0 : (Math.random() * 1e9) | 0);
     this.scene.fog = new THREE.Fog(0x5a3a7a, 80, 900);
     this.lights = new SceneLights(this.scene);
-    this.world = new World(this.scene, settings.quality);
+    this.world = new World(this.scene, settings.quality, config.map);
+    this.lights.setSky(this.world.def.sky);
+    (this.scene.fog as THREE.Fog).color.setHex(({ day: 0x9ab8d8, night: 0x0c1030, dawn: 0x7a6a9a, storm: 0x4a4e58 } as Record<string, number>)[this.world.def.sky] ?? 0x5a3a7a);
     this.particles = new Particles(this.world.terrain, settings.quality);
     this.scene.add(this.particles.group);
     this.rig = new CameraRig(window.innerWidth / window.innerHeight);
@@ -152,7 +173,7 @@ export class Game implements GameCtx {
     // platforms & pads visuals
     for (const p of this.map.platforms) {
       const o = new THREE.Group();
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, 2.4), new THREE.MeshStandardMaterial({ color: p.kind === 'crane' ? 0x8a6a3a : 0xe8b020, roughness: 0.6, metalness: 0.3 }));
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, 2.4), new THREE.MeshStandardMaterial({ color: p.kind === 'crane' ? 0x8a6a3a : p.kind === 'barge' ? 0x6a4a2a : 0xe8b020, roughness: 0.6, metalness: 0.3 }));
       deck.castShadow = true; deck.receiveShadow = true; o.add(deck);
       if (p.kind === 'crane') {
         const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), new THREE.MeshStandardMaterial({ color: 0x222222 }));
@@ -271,7 +292,7 @@ export class Game implements GameCtx {
       if (this.rng.chance(0.55)) this.say(f, 'start');
     }
     // supply crate drop
-    if (!first && this.config.items && this.rng.chance(0.4)) this.dropCrate();
+    if (!first && this.config.items && this.rng.chance(this.config.rules === 'chaos' ? 1 : 0.4)) this.dropCrate();
     team.bot?.startTurn(f!);
   }
 
@@ -767,7 +788,7 @@ export class Game implements GameCtx {
         if (c.kind === 'health') this.heal(f, 25);
         else {
           // legendary abilities only come from crates, and rarely (8%)
-          const legend = this.rng.chance(0.08);
+          const legend = this.rng.chance(this.config.rules === 'chaos' ? 0.3 : 0.08);
           const pool = PLAYABLE_ITEMS.filter((i) => isFinite(i.ammo) && i.key !== 'chute' && (legend ? i.cat === 'legend' : i.cat !== 'legend'));
           const it = pool[this.rng.int(0, pool.length - 1)];
           if (legend) this.events.banner('EFSANEVİ!', it.name, '#f0c040');

@@ -26,6 +26,13 @@ create table if not exists public.taht_rooms(
   match_no int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now());
+alter table public.taht_rooms add column if not exists rules text not null default 'classic';
+do $$ begin
+  alter table public.taht_rooms add constraint taht_rooms_map_chk check (map ~ '^[a-z]{2,16}$');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.taht_rooms add constraint taht_rooms_rules_chk check (rules in ('classic','sudden','chaos','moon','onehit'));
+exception when duplicate_object then null; end $$;
 create table if not exists public.taht_room_members(
   room_id uuid not null references public.taht_rooms(id) on delete cascade,
   user_id uuid not null references public.player_profiles(id) on delete cascade,
@@ -83,7 +90,7 @@ $$ update taht_rooms set updated_at=now() where id=r $$;
 create or replace function public._taht_room_json(r uuid) returns jsonb language sql stable security definer set search_path=public as
 $$ select to_jsonb(x)||jsonb_build_object('members',coalesce((select jsonb_agg(public._profile_json(p)||jsonb_build_object('ready',m.ready,'family',m.family,'chars',m.chars,
      'joined_at',m.joined_at,'stale',m.last_seen<now()-interval '25 seconds') order by m.joined_at) from taht_room_members m join player_profiles p on p.id=m.user_id where m.room_id=r),'[]'))
-   from (select id,code,name,leader_id,max_players,map,turn_time,team_size,visibility,status,seed,match_no from taht_rooms where id=r) x $$;
+   from (select id,code,name,leader_id,max_players,map,rules,turn_time,team_size,visibility,status,seed,match_no from taht_rooms where id=r) x $$;
 create or replace function public.taht_get_room(p_room uuid) returns jsonb language sql stable security definer set search_path=public as
 $$ select case when public.taht_is_member(p_room) then public._taht_room_json(p_room) else null end $$;
 create or replace function public.taht_my_room() returns jsonb language sql stable security definer set search_path=public as
@@ -123,7 +130,7 @@ $$ declare me uuid := public._me(); r taht_rooms; old uuid; begin
   insert into taht_room_members(room_id,user_id) values(r.id,me); perform public._taht_touch(r.id);
   return public._taht_room_json(r.id); end $$;
 create or replace function public.taht_list_rooms() returns jsonb language sql stable security definer set search_path=public as
-$$ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'max',r.max_players,'turn',r.turn_time,'team',r.team_size,'n',(select count(*) from taht_room_members m where m.room_id=r.id),
+$$ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'max',r.max_players,'turn',r.turn_time,'team',r.team_size,'map',r.map,'rules',r.rules,'n',(select count(*) from taht_room_members m where m.room_id=r.id),
    'leader',(select username from player_profiles where id=r.leader_id),'vis',r.visibility) order by r.created_at desc),'[]')
    from taht_rooms r where r.status='lobby' and r.updated_at>now()-interval '30 minutes' and (r.visibility='public' or (r.visibility='friends' and public._friends(auth.uid(),r.leader_id)))
    and (select count(*) from taht_room_members m where m.room_id=r.id)<r.max_players and not public._blocked(auth.uid(),r.leader_id) $$;
@@ -135,8 +142,11 @@ $$ declare me uuid := public._me(); n int; begin
     visibility=case when p->>'visibility' in ('public','private','friends') then p->>'visibility' else visibility end,
     max_players=coalesce(least(greatest((p->>'max')::int,n,2),4),max_players),
     turn_time=coalesce(least(greatest((p->>'turn')::int,15),60),turn_time),
-    team_size=coalesce(least(greatest((p->>'team')::int,1),4),team_size), updated_at=now() where id=p_room and status='lobby';
-  update taht_room_members set ready=false where room_id=p_room and (p ? 'turn' or p ? 'team');
+    team_size=coalesce(least(greatest((p->>'team')::int,1),4),team_size),
+    map=case when p->>'map' ~ '^[a-z]{2,16}$' then p->>'map' else map end,
+    rules=case when p->>'rules' in ('classic','sudden','chaos','moon','onehit') then p->>'rules' else rules end,
+    updated_at=now() where id=p_room and status='lobby';
+  update taht_room_members set ready=false where room_id=p_room and (p ? 'turn' or p ? 'team' or p ? 'map' or p ? 'rules');
   return public._taht_room_json(p_room); end $$;
 create or replace function public.taht_set_ready(p_room uuid,p_ready boolean,p_family int,p_chars text) returns void language plpgsql security definer set search_path=public as
 $$ begin
