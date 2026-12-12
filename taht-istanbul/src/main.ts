@@ -2,6 +2,7 @@ import './ui/styles.css';
 import { Renderer } from './render/renderer';
 import { settings, saveSettings } from './core/settings';
 import { audio } from './audio/audio';
+import { turnClock } from './audio/clock';
 import { Game, MatchConfig, GameResult } from './game/game';
 import { Hud } from './ui/hud';
 import { Menu } from './ui/menu';
@@ -42,13 +43,22 @@ class App {
     window.addEventListener('resize', () => this.onResize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.onResize(), 300));
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.game.paused && this.game.phase !== 'over') this.togglePause(true); });
-    const unlock = () => { audio.unlock(); audio.setMusic(this.state === 'menu' ? 'menu' : audio['mode' as never]); };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    // iOS Safari only starts/resumes audio inside a user gesture: keep trying on every gesture until it runs
+    const unlock = () => {
+      audio.unlock();
+      if (audio.running) for (const ev of gestures) window.removeEventListener(ev, unlock, true);
+    };
+    const gestures = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'];
+    for (const ev of gestures) window.addEventListener(ev, unlock, true);
+    // coming back to the tab (or after an iOS interruption) the context may be suspended again
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && audio.ctx && audio.ctx.state !== 'running' && !audio.paused) for (const ev of gestures) window.addEventListener(ev, unlock, true);
+    });
     audio.setMusic('menu');
     document.getElementById('boot')?.remove();
     requestAnimationFrame((t) => this.loop(t));
     (window as any).__taht = this; // test hook
+    (window as any).__audio = { audio, turnClock };
   }
 
   private onResize() {
@@ -85,6 +95,7 @@ class App {
   }
 
   endMatch() {
+    turnClock.stop(); audio.setSuddenDeathAmbience(false);
     this.pauseEl?.remove(); this.pauseEl = null;
     this.resultEl?.remove(); this.resultEl = null;
     this.hud?.dispose(); this.hud = null;
@@ -170,6 +181,9 @@ class App {
       if (!this.hud.inventoryOpen) g.setInput(this.hud.controls());
       else g.setInput({ mx: 0, my: 0, run: false, jump: false, flip: false, jet: false });
       g.update(dt);
+      // move clock: independent of the music, follows the 30 s turn timer
+      if (g.phase === 'over') turnClock.stop();
+      else turnClock.update({ counting: g.phase === 'turn' && !g.paused, turnLeft: g.turnLeft, turnId: g.turnNo });
       // jetpack auto-off once landed
       const a = g.active;
       if (a && a.jetOn && a.onGround && !a.thrusting) { (a as any)._landT = ((a as any)._landT || 0) + dt; if ((a as any)._landT > 0.6) { a.jetOn = false; (a as any)._landT = 0; } } else if (a) (a as any)._landT = 0;

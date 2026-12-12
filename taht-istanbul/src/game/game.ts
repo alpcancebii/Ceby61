@@ -742,7 +742,7 @@ export class Game implements GameCtx {
       this.elapsed += dt * this.devScale;
       if (!this.suddenDeath && this.elapsed >= this.config.matchTime) {
         this.suddenDeath = true;
-        audio.play('siren'); audio.setMusic('tense');
+        audio.play('siren'); audio.setMusic('tense'); audio.setSuddenDeathAmbience(true);
         this.world.water.setTense(1);
         this.events.suddenDeath();
         for (const f of this.fighters) if (f.alive && this.rng.chance(0.4)) { this.say(f, 'water', true); break; }
@@ -761,7 +761,6 @@ export class Game implements GameCtx {
         break;
       case 'turn':
         this.turnLeft -= dt;
-        if (this.turnLeft <= 5 && Math.floor(this.turnLeft) !== Math.floor(this.turnLeft + dt) && this.turnLeft > 0) audio.play('tick');
         if (this.turnLeft <= 0) { this.events.toast('Süre doldu!'); this.endTurnNow(); break; }
         ctrl = bot ? bot.update(dt) : this.input;
         if (this.charging) { this.power = Math.min(1, this.power + dt / 1.5); if (this.power >= 1) this.releaseAction(); }
@@ -921,6 +920,7 @@ export class Game implements GameCtx {
     const winTeam = r.winner !== null ? this.teams[r.winner] : null;
     const human = this.teams.filter((t) => !t.bot);
     const humanWon = winTeam ? !winTeam.bot : false;
+    audio.setSuddenDeathAmbience(false);
     audio.setMusic(human.length === 1 ? (humanWon ? 'victory' : 'defeat') : 'victory');
     if (winTeam) { const s = winTeam.fighters.find((f) => f.alive); if (s) { this.say(s, 'win', true); this.active = s; } }
     this.events.over(r);

@@ -233,13 +233,22 @@ export class Menu {
       const draw = () => { s.innerHTML = ''; for (const [l, v] of vals) { const b = el('button', get() === v ? 'on' : '', l); b.onclick = () => { set(v); saveSettings(); this.cb.applySettings(); draw(); }; s.append(b); } };
       draw(); return s;
     };
-    const slider = (get: () => number, set: (v: number) => void) => { const i = document.createElement('input'); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(get()); i.oninput = () => { set(+i.value); saveSettings(); audio.applyVolumes(); }; return i; };
+    const slider = (get: () => number, set: (v: number) => void) => {
+      const w = el('div', 'vol'); const i = document.createElement('input'); const lab = el('b', '', '');
+      i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(get());
+      const show = () => { lab.textContent = `%${Math.round(+i.value * 100)}`; };
+      i.oninput = () => { set(+i.value); saveSettings(); audio.applyVolumes(); show(); };
+      show(); w.append(i, lab); return w;
+    };
     row('Grafik kalitesi', seg(QUALITY_NAMES.map((n, i) => [n, i] as [string, number]), () => settings.quality, (v) => (settings.quality = v as Quality)));
     row('FPS hedefi', seg([['30', 30], ['60', 60]], () => settings.fps, (v) => (settings.fps = v as 30 | 60)));
     row('Dinamik çözünürlük', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.dynamicRes ? 1 : 0), (v) => (settings.dynamicRes = !!v)));
     row('Kamera sarsıntısı', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.shake ? 1 : 0), (v) => (settings.shake = !!v)));
-    row('Müzik', slider(() => settings.music, (v) => (settings.music = v)));
-    row('Efektler', slider(() => settings.sfx, (v) => (settings.sfx = v)));
+    row('Arka plan müziği', slider(() => settings.music, (v) => (settings.music = v)));
+    row('Saat sesi', slider(() => settings.clock, (v) => (settings.clock = v)));
+    row('Kalp atışı', slider(() => settings.heart, (v) => (settings.heart = v)));
+    row('Karakter konuşmaları', slider(() => settings.voiceVol, (v) => (settings.voiceVol = v)));
+    row('Oyun efektleri', slider(() => settings.sfx, (v) => (settings.sfx = v)));
     row('Karakter sesleri (cihaz TTS)', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.voices ? 1 : 0), (v) => (settings.voices = !!v)));
     row('Geliştirici modu', seg([['Açık', 1], ['Kapalı', 0]], () => (settings.devMode ? 1 : 0), (v) => (settings.devMode = !!v)));
     const note = el('p', '', '<small style="opacity:.75">Geliştirici modu: Hemen Oyna maç süresini 1 dk, su yükselmesini 1 dk yapar; duraklatma menüsüne test düğmeleri ekler. Grafik kalitesi değişikliği bir sonraki maçta tam uygulanır.</small>');

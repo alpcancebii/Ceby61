@@ -11,6 +11,9 @@ type MusicMode = 'off' | 'menu' | 'battle' | 'tense' | 'victory' | 'defeat';
 class AudioEngine {
   ctx: AudioContext | null = null;
   private master!: GainNode; private sfxBus!: GainNode; private musicBus!: GainNode;
+  /** Separate buses so every category has its own volume (Ayarlar). */
+  clockBus!: GainNode; heartBus!: GainNode; voiceBus!: GainNode;
+  private synthBus!: GainNode; // procedural fallback music sits a bit hotter than the mp3s
   private noiseBuf!: AudioBuffer;
   private jet: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode } | null = null;
   private windBed: { g: GainNode; f: BiquadFilterNode } | null = null;
@@ -21,31 +24,153 @@ class AudioEngine {
   private melody: number[] = [];
   paused = false;
 
+  // ---- file music (menu.mp3 / match-ambient.mp3); falls back to the procedural score when missing
+  private tracks: Record<string, { url: string; buf: AudioBuffer | null; state: 'idle' | 'loading' | 'ready' | 'failed' }> = {
+    menu: { url: 'audio/menu.mp3', buf: null, state: 'idle' },
+    match: { url: 'audio/match-ambient.mp3', buf: null, state: 'idle' },
+  };
+  private filePlayer: { key: string; src: AudioBufferSourceNode; g: GainNode } | null = null;
+
+  /** Call from every user gesture until the context runs (iOS Safari needs a touch to start audio). */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) {
+      if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume().catch(() => { /* */ });
+      return;
+    }
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
     const ctx = (this.ctx = new AC() as AudioContext);
     this.master = ctx.createGain(); this.master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     comp.connect(this.master);
-    this.sfxBus = ctx.createGain(); this.sfxBus.connect(comp);
-    this.musicBus = ctx.createGain(); this.musicBus.connect(comp);
+    const bus = () => { const g = ctx.createGain(); g.connect(comp); return g; };
+    this.sfxBus = bus(); this.musicBus = bus(); this.clockBus = bus(); this.heartBus = bus(); this.voiceBus = bus();
+    this.synthBus = ctx.createGain(); this.synthBus.gain.value = 2.2; this.synthBus.connect(this.musicBus);
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // iOS: play a silent buffer inside the gesture to fully unlock output
+    try { const sb = ctx.createBufferSource(); sb.buffer = ctx.createBuffer(1, 1, 22050); sb.connect(ctx.destination); sb.start(0); } catch { /* */ }
+    if (ctx.state !== 'running') ctx.resume().catch(() => { /* */ });
     this.applyVolumes();
     this.timer = window.setInterval(() => this.schedule(), 50);
+    for (const k of Object.keys(this.tracks)) this.loadTrack(k);
+    const m = this.mode; this.mode = 'off'; this.setMusic(m);
   }
+  get running() { return !!this.ctx && this.ctx.state === 'running'; }
   applyVolumes() {
     if (!this.ctx) return;
-    this.sfxBus.gain.value = settings.sfx;
-    this.musicBus.gain.value = settings.music * 0.55;
+    const t = this.ctx.currentTime;
+    this.sfxBus.gain.setTargetAtTime(settings.sfx, t, 0.02);
+    this.musicBus.gain.setTargetAtTime(settings.music, t, 0.02);
+    this.clockBus.gain.setTargetAtTime(settings.clock, t, 0.02);
+    this.heartBus.gain.setTargetAtTime(settings.heart, t, 0.02);
+    this.voiceBus.gain.setTargetAtTime(settings.voiceVol, t, 0.02);
   }
   setPaused(p: boolean) {
     this.paused = p;
     if (!this.ctx) return;
-    if (p) this.ctx.suspend(); else this.ctx.resume();
+    if (p) this.ctx.suspend().catch(() => { /* */ }); else this.ctx.resume().catch(() => { /* */ });
+    if (p) try { window.speechSynthesis?.cancel(); } catch { /* */ }
+  }
+
+  private loadTrack(key: string) {
+    const tr = this.tracks[key]; const ctx = this.ctx;
+    if (!ctx || tr.state !== 'idle') return;
+    tr.state = 'loading';
+    fetch(tr.url)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+      .then((ab) => new Promise<AudioBuffer>((res, rej) => {
+        // callback form for older Safari, promise form elsewhere
+        const pr = ctx.decodeAudioData(ab, res, rej) as unknown as Promise<AudioBuffer> | undefined;
+        if (pr && typeof pr.then === 'function') pr.then(res, rej);
+      }))
+      .then((buf) => { tr.buf = buf; tr.state = 'ready'; this.refreshFileMusic(); })
+      .catch(() => { tr.state = 'failed'; this.refreshFileMusic(); });
+  }
+  private wantedTrack(): string | null {
+    const m = this.mode;
+    return m === 'menu' ? 'menu' : m === 'battle' || m === 'tense' ? 'match' : null;
+  }
+  /** True when the procedural score should play for the current mode (no file, or file failed). */
+  private synthActive(): boolean {
+    const k = this.wantedTrack();
+    if (!k) return this.mode !== 'off'; // victory / defeat keep the short procedural outro
+    return this.tracks[k].state === 'failed';
+  }
+  private refreshFileMusic() {
+    const ctx = this.ctx; if (!ctx) return;
+    const k = this.wantedTrack();
+    const tr = k ? this.tracks[k] : null;
+    if (this.filePlayer && this.filePlayer.key === k) return;
+    const t = ctx.currentTime;
+    if (this.filePlayer) {
+      const old = this.filePlayer; this.filePlayer = null;
+      old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.2);
+      try { old.src.stop(t + 1.3); } catch { /* */ }
+    }
+    if (!k || !tr || tr.state !== 'ready' || !tr.buf) return;
+    const src = ctx.createBufferSource(); src.buffer = tr.buf; src.loop = true;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.5);
+    src.connect(g).connect(this.musicBus); src.start(t);
+    this.filePlayer = { key: k, src, g };
+  }
+
+  // -------------------------------------------------------------- sudden-death atmosphere
+  private amb: { nodes: AudioScheduledSourceNode[]; g: GainNode; nextSiren: number } | null = null;
+  /** Distant sirens + rushing water + low drone for the rising-water phase. */
+  setSuddenDeathAmbience(on: boolean) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!on) {
+      if (!this.amb) return;
+      const a = this.amb; this.amb = null;
+      a.g.gain.cancelScheduledValues(t); a.g.gain.setValueAtTime(a.g.gain.value, t); a.g.gain.linearRampToValueAtTime(0, t + 1.5);
+      for (const n of a.nodes) try { n.stop(t + 1.6); } catch { /* */ }
+      return;
+    }
+    if (this.amb) return;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 4); g.connect(this.sfxBus);
+    const nodes: AudioScheduledSourceNode[] = [];
+    // water: two filtered noise layers with slow swells
+    for (const [type, f, vol, lfoHz] of [['lowpass', 420, 0.16, 0.07], ['bandpass', 1400, 0.035, 0.11]] as [BiquadFilterType, number, number, number][]) {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.7 + Math.random() * 0.2;
+      const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = 0.7;
+      const lg = ctx.createGain(); lg.gain.value = vol;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = lfoHz; const lfoG = ctx.createGain(); lfoG.gain.value = vol * 0.6;
+      lfo.connect(lfoG).connect(lg.gain);
+      src.connect(fl).connect(lg).connect(g); src.start(t); lfo.start(t); nodes.push(src, lfo);
+    }
+    // low tension drone (D1 + A1, gently beating)
+    for (const [f, vol] of [[36.7, 0.05], [55.3, 0.035], [73.6, 0.02]]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = Math.random() * 8 - 4;
+      const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 160;
+      const og = ctx.createGain(); og.gain.value = vol;
+      o.connect(fl).connect(og).connect(g); o.start(t); nodes.push(o);
+    }
+    this.amb = { nodes, g, nextSiren: t + 6 };
+  }
+  /** A far-away wailing siren with echo, placed randomly left/right. */
+  private distantSiren(t: number) {
+    const ctx = this.ctx!; const a = this.amb!; const dur = 7;
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    const o2 = ctx.createOscillator(); o2.type = 'sine';
+    o.frequency.setValueAtTime(480, t); o2.frequency.setValueAtTime(482 * 1.5, t);
+    for (let k = 0; k < 3; k++) {
+      const a0 = t + k * (dur / 3);
+      o.frequency.linearRampToValueAtTime(760, a0 + dur / 6); o.frequency.linearRampToValueAtTime(480, a0 + dur / 3);
+      o2.frequency.linearRampToValueAtTime(1140, a0 + dur / 6); o2.frequency.linearRampToValueAtTime(723, a0 + dur / 3);
+    }
+    const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1300;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 1.6); g.gain.setValueAtTime(0.045, t + dur - 2); g.gain.linearRampToValueAtTime(0, t + dur);
+    const og2 = ctx.createGain(); og2.gain.value = 0.35;
+    const delay = ctx.createDelay(1); delay.delayTime.value = 0.42; const fb = ctx.createGain(); fb.gain.value = 0.35;
+    const pan = (ctx as any).createStereoPanner ? ctx.createStereoPanner() : null;
+    o.connect(fl); o2.connect(og2).connect(fl); fl.connect(g);
+    const out: AudioNode = pan ?? a.g;
+    if (pan) { pan.pan.value = Math.random() < 0.5 ? -0.7 : 0.7; pan.connect(a.g); }
+    g.connect(out); g.connect(delay); delay.connect(fb).connect(delay); delay.connect(out);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
   }
 
   private env(g: GainNode, t: number, a: number, peak: number, dec: number) {
@@ -122,7 +247,7 @@ class AudioEngine {
   /** Comic gibberish "voice" blips when TTS is not available. */
   babble(pitch: number, n = 5) {
     const ctx = this.ctx; if (!ctx) return;
-    for (let i = 0; i < n; i++) this.tone(ctx.currentTime + i * 0.08, 'triangle', (180 + Math.random() * 120) * pitch, (150 + Math.random() * 100) * pitch, 0.07, 0.12);
+    for (let i = 0; i < n; i++) this.tone(ctx.currentTime + i * 0.08, 'triangle', (180 + Math.random() * 120) * pitch, (150 + Math.random() * 100) * pitch, 0.07, 0.14, this.voiceBus);
   }
 
   private voices: SpeechSynthesisVoice[] = [];
@@ -136,7 +261,7 @@ class AudioEngine {
     try {
       ss.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.voice = tr; u.lang = 'tr-TR'; u.pitch = Math.max(0.1, Math.min(2, pitch)); u.rate = 1.08; u.volume = settings.sfx;
+      u.voice = tr; u.lang = 'tr-TR'; u.pitch = Math.max(0.1, Math.min(2, pitch)); u.rate = 1.08; u.volume = Math.max(0, Math.min(1, settings.voiceVol));
       ss.speak(u);
     } catch { this.babble(pitch); }
   }
@@ -179,9 +304,12 @@ class AudioEngine {
     this.melody = [];
     if (m === 'victory' && this.ctx) this.play('win');
     if (m === 'defeat' && this.ctx) this.play('lose');
+    this.refreshFileMusic();
   }
   private schedule() {
-    const ctx = this.ctx; if (!ctx || this.mode === 'off' || this.paused) return;
+    const ctx = this.ctx; if (!ctx || this.paused) return;
+    if (this.amb && ctx.currentTime >= this.amb.nextSiren) { this.distantSiren(ctx.currentTime + 0.05); this.amb.nextSiren = ctx.currentTime + 16 + Math.random() * 18; }
+    if (this.mode === 'off' || !this.synthActive()) { this.nextNote = ctx.currentTime + 0.1; return; }
     const bpm = this.mode === 'tense' ? 132 : this.mode === 'menu' ? 84 : this.mode === 'battle' ? 104 : 90;
     const spb = 60 / bpm / 2; // eighth notes
     while (this.nextNote < ctx.currentTime + 0.25) {
@@ -192,7 +320,7 @@ class AudioEngine {
     }
   }
   private playStep(t: number, s: number, spb: number) {
-    const bus = this.musicBus;
+    const bus = this.synthBus;
     const HICAZ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];
     const root = 146.83; // D3
     const note = (deg: number, oct = 0) => root * Math.pow(2, (HICAZ[((deg % 7) + 7) % 7] + 12 * (Math.floor(deg / 7) + oct)) / 12);

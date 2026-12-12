@@ -347,7 +347,7 @@ export class Hud {
     }
     // timers
     const tl = g.phase === 'turn' ? g.turnLeft : g.phase === 'retreat' ? g.retreatLeft : g.phase === 'intro' ? g.config.turnTime : 0;
-    this.timerEl.className = 'timer' + (g.phase === 'turn' && g.turnLeft < 6 ? ' warn' : '');
+    this.timerEl.className = 'timer' + (g.phase === 'turn' ? (g.turnLeft <= 5 ? ' danger' : g.turnLeft <= 10 ? ' warn' : '') : '');
     this.timerEl.innerHTML = `<b>${Math.ceil(tl)}</b><small>${g.phase === 'retreat' ? 'KAÇ!' : 'HAMLE'}</small>`;
     const remain = g.config.matchTime - g.elapsed;
     const waterTxt = g.suddenDeath ? `<span class="water rising">${UI_SVG.water} YÜKSELİYOR</span>` : `<span class="water">${UI_SVG.water} ${fmt(remain)}</span>`;
