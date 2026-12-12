@@ -70,6 +70,28 @@ export class Fighter {
     if (this.dropT > 0) owTop = -1;
     return ctx.terrain.boxSolidChar(x - this.w / 2, y, x + this.w / 2, y + h, owTop);
   }
+  climbLad: { x0: number; x1: number; y0: number; y1: number } | null = null;
+  climbCd = 0;
+  /** Leaving a ladder at its top: step onto the nearest floor beside the hole instead of falling back in. */
+  private exitLadderTop(ctx: GameCtx) {
+    for (const s of [this.facing, -this.facing]) {
+      for (let off = 0.4; off <= 1.8; off += 0.1) {
+        const nx = this.x + s * off;
+        for (let dd = -0.6; dd <= 1.4; dd += 0.05) {
+          const ny = this.y - dd;
+          // land fully on the floor beside the hole (support under the centre, outside the ladder zone)
+          const l = this.climbLad;
+          if (l && nx > l.x0 - 0.05 && nx < l.x1 + 0.05) continue;
+          if (!this.collides(ctx, nx, ny) && this.collides(ctx, nx, ny - 0.08) && ctx.terrain.solidAt(nx, ny - 0.1)) {
+            // path must be clear at body height
+            if (this.collides(ctx, (this.x + nx) / 2, Math.max(ny, this.y) + 0.05)) break;
+            this.x = nx; this.y = ny; this.vy = 0; this.vx = 0; this.facing = s; this.onGround = true; this.climbCd = 0.35;
+            return;
+          }
+        }
+      }
+    }
+  }
   /** >0 while dropping down through stairs (hold down). */
   dropT = 0;
 
@@ -92,7 +114,7 @@ export class Fighter {
   }
 
   update(dt: number, inp: Controls, ctx: GameCtx) {
-    this.stateT += dt; this.hurtT -= dt; this.flipT -= dt; if (this.dropT > 0) this.dropT -= dt;
+    this.stateT += dt; this.hurtT -= dt; this.flipT -= dt; if (this.dropT > 0) this.dropT -= dt; if (this.climbCd > 0) this.climbCd -= dt;
     const t = ctx.terrain;
     const G = GRAVITY * ctx.gravityMul;
     if (!this.alive) {
@@ -129,12 +151,36 @@ export class Fighter {
     switch (this.state) {
       case 'climb': {
         const lad = this.inLadder(ctx);
-        if (!lad) { this.state = 'normal'; if (inp.my > 0) this.vy = 4; break; }
-        this.vx = inp.mx * 2.5; this.vy = inp.my * 4.2;
+        if (!lad) {
+          this.state = 'normal';
+          if (inp.my > 0) { this.vy = 4; this.exitLadderTop(ctx); }
+          break;
+        }
+        this.climbLad = lad;
+        const mid = (lad.x0 + lad.x1) / 2;
+        // sideways input moves along the rungs; otherwise slide back to the middle so the head clears slab holes
+        this.vx = inp.mx !== 0 ? inp.mx * 2.5 : clamp((mid - this.x) * 8, -3, 3);
+        this.vy = inp.my * 4.2;
         if (inp.mx !== 0) this.facing = inp.mx > 0 ? 1 : -1;
         if (inp.jump) { this.state = 'normal'; this.vy = 7; this.vx = this.facing * 4; audio.play('jump'); }
         this.moveX(ctx, this.vx * dt);
-        this.moveY(ctx, this.vy * dt);
+        if (this.state === 'climb') this.x = clamp(this.x, lad.x0, lad.x1);
+        const blocked = this.moveY(ctx, this.vy * dt);
+        if (blocked && this.vy > 0 && this.state === 'climb') {
+          // ladder continues through a thin floor/plank: re-centre, then climb through the hatch
+          let done = false;
+          for (const tx of [this.x, mid]) {
+            for (let d = 0.1; d <= 1.05 && !done; d += 0.05) {
+              if (!this.collides(ctx, tx, this.y + d) && this.y + d < lad.y1) { this.x = tx; this.y += d; done = true; }
+            }
+            if (done) break;
+          }
+        }
+        // near the top and still pushing up (e.g. a beam overhead): step off onto the floor beside
+        if (this.state === 'climb' && inp.my > 0 && this.y > lad.y1 - 0.45) {
+          const px = this.x, py = this.y; this.exitLadderTop(ctx);
+          if (this.x !== px || this.y !== py) this.state = 'normal';
+        }
         if (this.onGround && inp.my < 0) this.state = 'normal';
         return this.post(dt, ctx);
       }
@@ -216,7 +262,7 @@ export class Fighter {
     const newH = wantCrouch ? 1.05 : 1.55;
     if (newH > this.h && this.collides(ctx, this.x, this.y, newH)) { /* keep crouched under low ceilings */ } else this.h = newH;
     const lad = this.inLadder(ctx);
-    if (lad && Math.abs(inp.my) > 0.5 && !(this.onGround && inp.my < 0 && this.y <= lad.y0 + 0.1) && !this.jetOn) { this.state = 'climb'; this.vx = 0; this.vy = 0; this.chute = false; return this.post(dt, ctx); }
+    if (lad && this.climbCd <= 0 && Math.abs(inp.my) > 0.5 && !(this.onGround && inp.my < 0 && this.y <= lad.y0 + 0.1) && !this.jetOn) { this.state = 'climb'; this.vx = 0; this.vy = 0; this.chute = false; return this.post(dt, ctx); }
 
     if (this.chuteArmed && !this.onGround && this.vy < -7) { this.chute = true; this.chuteArmed = false; audio.play('flip', 0.6); }
     const onIce = this.onGround && t.getCell(Math.floor(this.x / CELL), Math.floor((this.y - 0.1) / CELL)) === 11;

@@ -30,8 +30,10 @@ export function buildGalata(t: Terrain, p: Props): MapData {
     name: 'Galata Çatıları', ladders: [], pads: [], platforms: [], crates: [], spawns: [],
     waterKeys: [[0, SEA_LEVEL], [60, 17.5], [120, 24.5], [180, 36], [240, 52], [300, WATER_MAX]],
   };
+  const pendingHatches: number[][] = [];
   const ladder = (x0: number, x1: number, y0: number, y1: number, decor = true) => {
     data.ladders.push({ x0, x1, y0, y1 });
+    pendingHatches.push([x0, x1, y0, y1]);
     if (decor) for (let y = y0; y < y1 - 0.2; y += 1) p.add('ladder', (x0 + x1) / 2, y, ZB + 0.35, { anchor: null });
   };
   const lamp = (x: number, yCeil: number) => {
@@ -102,6 +104,7 @@ export function buildGalata(t: Terrain, p: Props): MapData {
     ladder(x0 + 0.3, x1 - 0.3, yBottom, GY + 1.2);
   };
   shaft(62, 65, 9);          // chasm between B3/B4 into vaults
+  t.fillRect(62, 8.5, 65, 9, Mat.Stone); // landing at the bottom of the chasm ladder
   shaft(105, 108, 6);        // stairs to metro
   shaft(204, 207, 6);        // to right sewer
   t.clearRect(103, 6, 109, 8.6);
@@ -286,7 +289,7 @@ export function buildGalata(t: Terrain, p: Props): MapData {
   t.fillRect(cx0 + 2, mastTop, mastX + 8, mastTop + 0.8, Mat.Metal);
   for (let y = GY + 1; y < mastTop; y += 2) p.add('craneSeg', mastX, y, -0.9, { anchor: null, s: [1.4, 1, 1] });
   for (let x = cx0 + 3; x < mastX + 8; x += 2) p.add('craneSeg', x, mastTop + 0.4, -0.9, { anchor: null, rz: Math.PI / 2, s: [1, 1, 1] });
-  ladder(mastX - 0.2, mastX + 1.6, GY, mastTop + 1.2, false);
+  ladder(mastX + 0.78, mastX + 1.9, GY, mastTop + 1.2, false);
   data.platforms.push({ kind: 'crane', ax: cx0 + 4, ay: 70, bx: mastX - 4, by: 70, period: 18, phase: 0.3, w: 4.2, h: 0.6, x: 0, y: 0, vx: 0, vy: 0 });
   data.crates.push({ x: mastX + 6, y: mastTop + 0.9 });
 
@@ -297,7 +300,7 @@ export function buildGalata(t: Terrain, p: Props): MapData {
   t.fillRect(264.5, tB9 + 9, 279.5, tB9 + 9.6, Mat.Metal);
   t.fillRect(265.5, tB9 + 9.6, 278.5, tB9 + 15, Mat.Metal);
   p.add('tankDecor', 272, tB9 + 9.6 - 2.4, ZB + 1.4, { anchor: null, s: [4.6, 2.2, 1] });
-  ladder(270.5, 272.5, tB9, tB9 + 9.8);
+  ladder(279.55, 280.45, tB9, tB9 + 9.6 + 1.1); // beside the platform, step off onto its walkway
   data.crates.push({ x: 272, y: tB9 + 15.1 });
 
   // ---------------------------------------------------------------- street furniture & string lights
@@ -332,6 +335,20 @@ export function buildGalata(t: Terrain, p: Props): MapData {
       if (t.boxSolid(x - 0.4, y + 0.05, x + 0.4, y + 2.1)) continue;
       if (!t.solidAt(x - 0.4, y - 0.1) || !t.solidAt(x + 0.4, y - 0.1)) continue;
       data.spawns.push({ x, y, zone: Math.floor(x / 50) });
+    }
+  }
+  // cut hatches wherever a ladder runs through a thin floor / plank so climbers can pass
+  for (const [lx0, lx1, ly0, ly1] of pendingHatches) {
+    const c0 = Math.floor(lx0 / CELL), c1 = Math.ceil(lx1 / CELL);
+    for (let cx = c0; cx < c1; cx++) {
+      let cy = Math.floor((ly0 + 0.3) / CELL);
+      const cyEnd = Math.floor((ly1 - 0.9) / CELL);
+      while (cy <= cyEnd) {
+        if (!t.solidCell(cx, cy)) { cy++; continue; }
+        let top = cy; while (top < cy + 6 && t.solidCell(cx, top)) top++;
+        if (!t.solidCell(cx, top) && (top - cy) * CELL <= 1.05) t.clearRect(cx * CELL, cy * CELL, (cx + 1) * CELL, top * CELL);
+        cy = top + 1;
+      }
     }
   }
   return data;
