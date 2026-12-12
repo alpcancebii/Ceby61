@@ -68,6 +68,8 @@ export class MenuScene {
   }
 
   update(dt: number) {
+    this.frameT -= dt;
+    if (this.frameT <= 0) { this.frameT = 0.5; this.frameCharacter(); }
     this.t += dt;
     this.bg.update(dt);
     this.water.update(dt, this.camera);
@@ -85,5 +87,20 @@ export class MenuScene {
     this.camera.lookAt(1.2, 1.15, 0);
     this.bulbs.forEach((b, i) => b.scale.setScalar(0.8 + 0.3 * Math.sin(this.t * 3 + i)));
   }
-  resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  private frameT = 0;
+  /** Shift the projection so the character sits in the free space right of the menu buttons. */
+  private frameCharacter() {
+    const w = innerWidth, h = innerHeight;
+    const mb = document.querySelector('.mainbtns') as HTMLElement | null;
+    const visible = mb && !mb.closest('.hidden') && mb.offsetParent !== null;
+    const left = visible ? mb!.getBoundingClientRect().right : 0;
+    const shift = Math.max(0, (left + w) / 2 - w / 2);
+    this.camera.aspect = w / h;
+    // narrow / short screens: pull back a bit so the whole figure fits above the character card
+    this.camera.zoom = h < 500 ? 0.86 : 1;
+    const up = h < 500 ? h * 0.07 : 0;
+    if (shift > 1 || up > 0) this.camera.setViewOffset(w, h, -shift, up, w, h); else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+  resize() { this.frameCharacter(); }
 }
