@@ -45,8 +45,18 @@ export class Menu {
     const prof = el('div', 'profile panel ui');
     prof.innerHTML = `<div><div style="font-weight:900">${settings.username || 'Misafir'}</div><div style="font-size:10px;opacity:.7">ID: ${playerId()}</div></div>`;
     const edit = this.btn('Ad', 'bordo', () => {
-      const n = prompt('Kullanıcı adın (3-16 karakter):', settings.username || '');
-      if (n && n.trim().length >= 3) { settings.username = n.trim().slice(0, 16); saveSettings(); this.build(); }
+      const body = el('div');
+      const inp = document.createElement('input');
+      inp.maxLength = 16; inp.value = settings.username || ''; inp.placeholder = '3-16 karakter';
+      inp.style.cssText = 'width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid #e8c060;background:#0c0a24;color:#fff';
+      body.append(el('p', '', 'Kullanıcı adın (3-16 karakter):'), inp);
+      const ok = this.btn('Kaydet', 'primary', () => {
+        const n = inp.value.trim();
+        if (n.length < 3) { inp.style.borderColor = '#e0304a'; return; }
+        settings.username = n.slice(0, 16); saveSettings(); this.closeScreen(); this.build();
+      });
+      this.openScreen('Profil', body, [ok]);
+      setTimeout(() => inp.focus(), 50);
     });
     edit.style.padding = '6px 10px'; edit.style.fontSize = '11px';
     prof.append(edit);
