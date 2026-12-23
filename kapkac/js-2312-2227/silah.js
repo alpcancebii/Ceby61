@@ -18,7 +18,7 @@ Object.assign(ICON,{
 
 const ULT={ haktan:['MAKAS KRALI',6], guven:['BANA BİR ŞEY OLMAZ',4], komiser:['SAĞA ÇEK',2.2], simitci:['TABLA KALKTI',5], cayci:['TAZE DEM',2.4], dolmus:['ARKAYA İLERLE',1.2], tekir:['DOKUZ CAN',9], marti:['SÜRÜ ÇAĞRISI',1.2], hurda:['SİSTEM ÇÖKTÜ',1.2], boga:['HÜCUM',2.8], ruh:['HAYALET',3.8], altin:['ALTIN YAĞMURU',2.2], alpcan:['CADDE REİSİ',4], dilara:['SAHNE BENİM',1.6], niyazi:['KISA YOL',4], ferhat:['SİPARİŞ YETİŞECEK',4], rifki:['BENİM ZAMANIMDA',1.2], sukru:['FIRINDAN YENİ ÇIKTI',2.6] };
 const uid=k=>CHR[k.chr].id, ult=(k,id)=>k.ut>0&&uid(k)===id;
-const ulGain=(k,n)=>{ if(k.ut>0||k.fin) return; const o=k.ul; k.ul=Math.min(100,k.ul+n); if(o<100&&k.ul>=100&&k===K.me){ Snd.ready(); pop('ULTİ HAZIR','pw'); } };
+const ulGain=(k,n)=>{ if(k.ut>0||k.fin) return; const o=k.ul; k.ul=Math.min(100,k.ul+n); if(o<100&&k.ul>=100&&k===K.me){ Ses.cal('guc',{pr:2})||Snd.ready(); pop('ULTİ HAZIR','pw'); } };
 const takim=(a,b)=>a&&b&&a.tm&&a.tm===b.tm, dost=(k,by)=>{ const o=kById(by); return o&&o!==k&&takim(k,o); };
 function useUlt(k){ if(k.ul<100||K.t<0||k.fin||k.spin>0||k.out) return; k.ul=0; emit('U',k.id); }
 function ultEv(id){ const k=kById(id); if(!k) return; const u=uid(k), me=k===K.me, own=mine(k); k.ut=ULT[u][1]; k.utF=1; if(me){ banner(ULT[u][0],'',1200); flash(.3,'#ffe08a'); K.cnt.ulti++; } else if(Math.abs(k.s-K.cs)<70) pop(k.name+': '+ULT[u][0],'sm'); sfxAt(k,'ulti'); K.emo[k.id]={txt:ULT[u][0]+'!',t:1.8}; const z=K.cs-k.s; if(z<8&&z>-90){ Fx.burst(k.x,.9,z,[3,2,.5],30); px({x:k.x,y:.15,z,s:.6,ds:14,r:3,gr:2,b:.6,life:.5,k:3,add:1,flat:1}); }
@@ -30,8 +30,8 @@ function ultEv(id){ const k=kById(id); if(!k) return; const u=uid(k), me=k===K.m
 // ---- kullanım
 const _useItem=useItem; useItem=function(k){ if(!k.item||k.roll>0||K.t<0||k.spin>0||k.fin||k.out) return; const it=k.item, me=k===K.me, F=n=>+n.toFixed(2), S=CFG.sure; if(me) K.cnt.item++; if(!(it in YENI)) return _useItem(k); k.item=null;
   if(it==='don'){ k.don=S.don; if(me) Snd.power(); } else if(it==='mik'){ k.mik=S.mik; if(me) Snd.power(); }
-  else if(it==='dav') emit('D',k.id); else if(it==='sur') emit('S',k.id); else if(it==='ter'){ const n=nearest(k); emit('f',pid(k),'ter',k.id,F(k.s+1.4),F(k.x),n.f||!n.b?1:-1,(n.f||n.b||{id:''}).id,Math.round(n.f||!n.b?k.v+20:k.v-24)); if(me) Snd.launch(); }
-  else if(it==='arb'){ emit('f',pid(k),'arb',k.id,F(k.s+1.8),F(k.x),1,'',Math.round(k.v+17)); if(me) Snd.launch(); }
+  else if(it==='dav') emit('D',k.id); else if(it==='sur') emit('S',k.id); else if(it==='ter'){ const n=nearest(k); emit('f',pid(k),'ter',k.id,F(k.s+1.4),F(k.x),n.f||!n.b?1:-1,(n.f||n.b||{id:''}).id,Math.round(n.f||!n.b?k.v+20:k.v-24)); }
+  else if(it==='arb'){ emit('f',pid(k),'arb',k.id,F(k.s+1.8),F(k.x),1,'',Math.round(k.v+17)); }
   else if(it==='tak'){ const n=nearest(k), t=n.f||k; emit('a',pid(k),'tak',k.id,F(t.s+46),F(W.laneX[(Math.random()*4)|0])); if(me) Snd.horn(); }
   else if(it==='met'){ const a=K.karts.filter(q=>!q.gone&&!q.out).map(q=>q.s); emit('a',pid(k),'met',k.id,F(Math.min(...a)),(Math.random()*3)|0); }
   else { emit('a',pid(k),it,k.id,F(k.s-(it==='tur'?3.4:2.6)),F(k.x)); if(me) Snd.land(); } };
@@ -40,11 +40,11 @@ function areaEv(a){ const [,p,ty,ow,s,x]=a; if(!['tur','cyd','yol','tak','met'].
 const metLane=z=>[[0,1],[1,2],[2,3]][z.ln];
 function drumEv(id){ const k=kById(id); if(!k) return; sfxAt(k,'davul'); const z=K.cs-k.s; if(z<9&&z>-80) for(let i=0;i<3;i++) px({x:k.x,y:.2,z,s:.5+i*.7,ds:22,r:2.6,gr:.9,b:.3,life:.5,k:3,add:1,flat:1}); K.proj=K.proj.filter(p=>p.ow===id||Math.abs(p.s-k.s)>12); K.drm={id,t:.8};
   for(const o of K.karts) if(o!==k&&mine(o)&&!o.gone&&!o.fin&&!o.out&&!takim(o,k)&&Math.abs(o.s-k.s)<12&&o.inv<=0){ o.lv+=(o.x>=k.x?1:-1)*11; hurt(o,CFG.hasar.dav,id,'d'+K.seq); if(o===K.me) pop('GÜM GÜM!','bad'); } }
-function gullEv(id){ const k=kById(id); if(!k) return; sfxAt(k,'quack'); for(const o of K.karts) if(o!==k&&o.s>k.s&&!o.gone&&!o.fin&&!takim(o,k)){ if(mine(o)&&o.shield>0){ o.shield=0; if(o===K.me) pop('NAZAR KORUDU','pw'); continue; } o.sur=CFG.sure.sur; if(o===K.me){ pop('MARTILAR BASTI!','bad'); Snd.quack(); } } }
+function gullEv(id){ const k=kById(id); if(!k) return; sfxAt(k,'quack'); for(const o of K.karts) if(o!==k&&o.s>k.s&&!o.gone&&!o.fin&&!takim(o,k)){ if(mine(o)&&o.shield>0){ o.shield=0; if(o===K.me) pop('NAZAR KORUDU','pw'); continue; } o.sur=CFG.sure.sur; if(o===K.me){ pop('MARTILAR BASTI!','bad'); Ses.cal('marti',{ara:0})||Snd.quack(); } } }
 
 // ---- her araç için her adımda (yalnız sahibi çalıştırır)
 function ekStep(k,dt){ for(const f of ['ut','don','mik','sur','oil','fogT']) k[f]=Math.max(0,(k[f]||0)-dt); if(K.t>0&&!k.fin){ ulGain(k,CFG.ulti.saniye*dt); if(K.MD.kaos){ k.en=Math.min(100,k.en+dt*26); k.rel+=dt; } }
-  if(ult(k,'sukru')){ k.srt=(k.srt||0)-dt; if(k.srt<=0){ k.srt=.3; emit('f',pid(k),'pat',k.id,+(k.s+1.2).toFixed(2),+k.x.toFixed(2),1,(nearest(k).f||{id:''}).id,Math.round(k.v+32)); if(k===K.me) Snd.shoot(); } } if(ult(k,'simitci')) k.ammo=3;
+  if(ult(k,'sukru')){ k.srt=(k.srt||0)-dt; if(k.srt<=0){ k.srt=.3; emit('f',pid(k),'pat',k.id,+(k.s+1.2).toFixed(2),+k.x.toFixed(2),1,(nearest(k).f||{id:''}).id,Math.round(k.v+32)); } } if(ult(k,'simitci')) k.ammo=3;
   if(k.spin>0||k.fin) return; const Hs=CFG.hasar;
   for(const z of K.zn){ const ds=z.s-k.s, dx=Math.abs(z.x-k.x), own=z.ow===k.id; if(z.ty==='tur'){ if(z.t>(own?1.6:.15)&&Math.abs(ds)<1.7&&dx<1.45&&k.y<.2&&k.inv<=0&&!(k.oil>0)&&!dost(k,z.ow)){ k.oil=.95; k.lv+=(Math.random()<.5?-1:1)*rand(4,6); if(k===K.me){ pop('KAYDIN!','bad'); Snd.slide(); } } }
     else if(z.ty==='cyd'){ if(z.t>.3&&!own&&Math.abs(ds)<4.4&&dx<2.7) k.fogT=.25; }
