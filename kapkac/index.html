@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1a0d08">
-<title>KAPKAÇ</title>
-<script>fetch("surum.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(o=>{if(o.v&&o.v!=="2312-2227"&&!location.search.includes("s="+o.v))location.replace(location.pathname+"?s="+o.v+location.hash)}).catch(()=>{})</script>
+<title>CADDE</title>
+<script>fetch("surum.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(o=>{if(o.v&&o.v!=="2312-2236"&&!location.search.includes("s="+o.v))location.replace(location.pathname+"?s="+o.v+location.hash)}).catch(()=>{})</script>
 <meta name="description" content="Bağdat Caddesi'nde 4 kişilik online kart savaşı. Dört kart. Bir sürü simit. Sıfır merhamet.">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
-<meta property="og:title" content="KAPKAÇ: Cadde'nin Kralları"><meta property="og:description" content="Dört kart. Bir sürü simit. Sıfır merhamet."><meta property="og:image" content="https://alpcancebii.github.io/Ceby61/kapkac/icon-512.png"><meta property="og:url" content="https://alpcancebii.github.io/Ceby61/kapkac/"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="KAPKAÇ">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png?2"><link rel="icon" href="icon-192.png?2">
+<meta property="og:title" content="CADDE"><meta property="og:description" content="Dört kart. Bir sürü simit. Sıfır merhamet."><meta property="og:image" content="https://alpcancebii.github.io/Ceby61/kapkac/paylas.jpg"><meta property="og:url" content="https://alpcancebii.github.io/Ceby61/kapkac/"><meta name="twitter:card" content="summary_large_image"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="CADDE">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="acilis.jpg">
 <style>
 :root{color-scheme:dark;--gold:#ffc84a;--ink:#1a0d08;--red:#d8232a;--paper:#f3e7cc;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--vw:1vw}
 html.yan{--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--vw:1vh}.yan #stage{inset:auto;left:100%;top:0;width:var(--uz);height:var(--en);transform:rotate(90deg);transform-origin:0 0}.yan .scroll,.yan #gC,.yan .col{touch-action:pan-x pan-y!important}
@@ -26,7 +27,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{o
 .alt:active{background:rgba(20,9,5,.95)}
 .n{font-family:Anton,Impact,sans-serif;font-weight:400;font-variant-numeric:tabular-nums}
 .co{display:inline-block;width:.78em;height:.78em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0a8,#f5b521 55%,#a8690c);margin-right:.28em;vertical-align:-.06em}
-#load{background:#140a05 url(menu.jpg) center top/cover no-repeat;justify-content:flex-end}#load div{width:min(calc(var(--vw)*78),320px);height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;margin-bottom:26px}#bar{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#load{background:url(acilis.jpg) center/contain no-repeat,url(acilis_b.jpg) center/cover no-repeat #0d0a18;justify-content:flex-end}#load div{width:min(calc(var(--vw)*78),320px);height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;margin-bottom:26px}#bar{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
 #menu{justify-content:space-between;background:linear-gradient(rgba(18,6,3,.62),transparent 34%,transparent 52%,rgba(18,6,3,.86) 88%)}
 .top{width:100%;max-width:560px;display:flex;justify-content:space-between;font-size:19px;text-shadow:0 1px 4px #000}.top .n{font-size:22px}
 h1{margin:10px 0 0;font:400 clamp(76px,calc(var(--vw)*25),136px)/.9 Anton,Impact,sans-serif;color:#fbeed0;transform:skewX(-9deg) rotate(-3deg);text-shadow:1px 1px 0 #d8232a,2px 2px 0 #d8232a,3px 3px 0 #c31d24,4px 4px 0 #b0181f,5px 5px 0 #95121a,6px 6px 0 #7a0d14,0 14px 30px rgba(0,0,0,.6);text-align:center}
@@ -121,13 +122,14 @@ input{font:inherit;font-size:18px;color:#fff;background:rgba(20,9,5,.72);border:
 #krL div{grid-template-columns:24px minmax(0,1fr) auto!important;min-height:36px;align-items:center}#krL span:nth-child(1){font-size:21px!important;line-height:1.2!important;grid-row:auto!important}#krL b{font-size:18px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#krL span:nth-child(3){display:none}#krL span:nth-child(4){grid-row:1!important;font-size:17px!important}#krL .ark{position:static;grid-column:2/4;justify-self:end}
 #krO{display:flex!important;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}#krO div{flex:none;max-width:190px}#krQ{font-size:15px;line-height:1.2;max-height:56px;overflow:hidden}#krG{font-size:18px!important}
 @media (orientation:landscape) and (max-height:520px){#kMod{top:calc(var(--st) + 62px)}#hub .fsB{display:none}#hub .col,#gar .col,#lob .col{justify-content:safe center!important;gap:6px!important}#hub .alt,#hub input{min-height:40px;height:40px;padding:0 6px;font-size:16px;line-height:1.05}#hub .col:first-child,#gar .col:first-child,#lob .col:first-child{justify-content:flex-start!important}#lob .alt,.oy button{min-height:38px;height:38px}#banner2 b{font-size:34px}#banner2 span{font-size:17px}#banner2{top:23%}#kres{padding-top:10px!important}}
-@media (orientation:landscape) and (max-height:520px){#load{background-size:contain!important;background-position:center!important;padding-bottom:10px}#load div{margin-bottom:4px}}
+@media (orientation:landscape) and (max-height:520px){#load{background-size:cover,cover!important;padding-bottom:10px}#load div{margin-bottom:4px}}
 #kDp{left:6px;bottom:calc(var(--sb) + 90px);width:174px;height:134px;pointer-events:none;transform:scale(var(--bs,1));transform-origin:0 100%}#kDp i{position:absolute;display:grid;place-items:center;font:400 13px/1 Anton,Impact,sans-serif;background:rgba(20,9,5,.55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.4);transition:background .06s,transform .06s}
 #kDp .l,#kDp .r{top:32px;width:70px;height:70px;border-radius:50%}#kDp .l{left:0}#kDp .r{right:0}#kDp .l::before,#kDp .r::before{content:'';border:15px solid transparent}#kDp .l::before{border-right:23px solid #fff;margin-left:-19px}#kDp .r::before{border-left:23px solid #fff;margin-right:-19px}
 #kDp .u,#kDp .d{left:55px;width:64px;height:40px;border-radius:9px;color:#fff}#kDp .u{top:0;color:#8fdcff}#kDp .d{bottom:0;color:#ff9d94}#kDp[data-x="l"] .l,#kDp[data-x="r"] .r{background:var(--gold);transform:scale(.94)}#kDp[data-x="l"] .l::before{border-right-color:var(--ink)}#kDp[data-x="r"] .r::before{border-left-color:var(--ink)}#kDp.tu .u{background:#1c86d8;color:#fff}#kDp.fr .d{background:var(--red);color:#fff}
 #khud.sol #kDp{left:auto;right:12px;transform-origin:100% 100%}@media (pointer:fine){#kDp{display:none}}
 #kIpu{left:50%;bottom:44%;transform:translateX(-50%);width:max-content;max-width:min(86%,430px);padding:9px 15px;border-radius:8px;background:rgba(20,9,5,.82);font-size:19px;line-height:1.2;text-align:center;pointer-events:none}#kIpu:empty{display:none}.ogr{animation:ogr .5s infinite alternate!important}@keyframes ogr{to{filter:brightness(1.7) drop-shadow(0 0 10px #ffc84a)}}
 @media (orientation:landscape) and (max-height:520px){#kDp{left:max(12px,var(--sl));bottom:calc(var(--sb) + 12px)}#khud.sol #kDp{left:auto;right:max(12px,var(--sr))}#kIpu{bottom:86px;font-size:17px;max-width:40%}}
+h1{letter-spacing:.01em;color:#fff3d6;text-shadow:1px 1px 0 #e3262b,2px 2px 0 #e3262b,3px 3px 0 #c31d24,4px 4px 0 #10164a,5px 5px 0 #10164a,6px 6px 0 #0b0f36,7px 7px 0 #0b0f36,0 14px 30px rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
@@ -148,7 +150,7 @@ input{font:inherit;font-size:18px;color:#fff;background:rgba(20,9,5,.72);border:
   </div>
   <div id="load" class="scr"><div><i id="bar"></i></div></div>
   <div id="menu" class="scr hidden">
-    <div style="width:100%;display:grid;justify-items:center"><div class="top"><span><b id="mLig" class="n"></b><b id="mBest" class="hidden">0</b></span><span class="n"><i class="co"></i><span id="mWal">0</span></span></div><h1>KAPKAÇ</h1></div>
+    <div style="width:100%;display:grid;justify-items:center"><div class="top"><span><b id="mLig" class="n"></b><b id="mBest" class="hidden">0</b></span><span class="n"><i class="co"></i><span id="mWal">0</span></span></div><h1>CADDE</h1></div>
     <div class="foot"><div id="mis"></div><button id="bHizli" class="go">HEMEN OYNA</button><button id="bKart" class="go two">ARKADAŞLARLA</button><div class="pair"><button id="bGarM" class="alt">Garaj</button><button id="bKar" class="alt">Kariyer</button><button id="bPlay" class="alt">Koşu</button></div><div class="pair"><button id="bShop" class="alt">Dükkan</button><button id="bSound" class="alt">Ses açık</button><button id="bSet1" class="alt">Ayarlar</button></div><button class="alt fsB" style="width:min(100%,340px)">Tam ekran</button></div>
   </div>
   <div id="shop" class="scr hidden"><div class="top"><b class="n" style="font-size:32px">DÜKKAN</b><span class="n" style="font-size:28px"><i class="co"></i><span id="sWal">0</span></span></div><div class="scroll"><h3>Güçler</h3><div id="sUp"></div><h3>Kıyafetler</h3><div id="sFit"></div></div><button id="bBack" class="go">TAMAM</button></div>
@@ -181,6 +183,6 @@ input{font:inherit;font-size:18px;color:#fff;background:rgba(20,9,5,.72);border:
   <div id="kart" class="hidden"><img id="kartI" alt="Yarış sonuç kartı"><p>Resme basılı tutup kaydet, sonra paylaş</p><button id="kartX" class="alt">Kapat</button></div>
   <div id="err" class="hidden"></div>
 </div>
-<script src="js-2312-2227/config.js"></script><script src="js-2312-2227/ekran.js"></script><script src="js-2312-2227/engine.js"></script><script src="js-2312-2227/audio.js"></script><script src="js-2312-2227/sesler.js"></script><script src="js-2312-2227/models.js"></script><script src="js-2312-2227/karts.js"></script><script src="js-2312-2227/ek.js"></script><script src="js-2312-2227/world.js"></script><script src="js-2312-2227/game.js"></script><script src="js-2312-2227/net.js"></script><script src="js-2312-2227/physics.js"></script><script src="js-2312-2227/arena.js"></script><script src="js-2312-2227/silah.js"></script><script src="js-2312-2227/olay.js"></script><script src="js-2312-2227/mod.js"></script><script src="js-2312-2227/yz.js"></script><script src="js-2312-2227/kozmetik.js"></script><script src="js-2312-2227/kariyer.js"></script>
+<script src="js-2312-2236/config.js"></script><script src="js-2312-2236/ekran.js"></script><script src="js-2312-2236/engine.js"></script><script src="js-2312-2236/audio.js"></script><script src="js-2312-2236/sesler.js"></script><script src="js-2312-2236/models.js"></script><script src="js-2312-2236/karts.js"></script><script src="js-2312-2236/ek.js"></script><script src="js-2312-2236/world.js"></script><script src="js-2312-2236/game.js"></script><script src="js-2312-2236/net.js"></script><script src="js-2312-2236/physics.js"></script><script src="js-2312-2236/arena.js"></script><script src="js-2312-2236/silah.js"></script><script src="js-2312-2236/olay.js"></script><script src="js-2312-2236/mod.js"></script><script src="js-2312-2236/yz.js"></script><script src="js-2312-2236/kozmetik.js"></script><script src="js-2312-2236/kariyer.js"></script>
 </body>
 </html>
