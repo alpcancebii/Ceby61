@@ -1,6 +1,6 @@
 'use strict';
 // KAPKAÇ merkezi denge ayarları. Oyun hissini değiştirmek için yalnız burayı düzenle.
-const SURUM='2312-2202';
+const SURUM='2312-2213';
 const CFG={
   surus:{ hiz:27.5, kalkis:1.25, donus:6.6, donusHiz:.15, direksiyon:[24,18], tutus:{kuru:21,islak:14,drift:6.5,hava:1.8}, yakala:[.0036,.21], fren:2.4, duvarSekme:.4, yol:4.4, merkezkac:1.15 },
   viraj:{ a:.0019, fa:.0092, b:.0011, fb:.0037 },          // yolun kıvrımı
