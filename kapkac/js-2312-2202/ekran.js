@@ -1,6 +1,6 @@
 // Telefonda oyun yan açılır (dik tutulan sayfada sahne 90 derece döner). Tam ekran: Tarayıcı izin veriyorsa gerçek tam ekran; vermiyorsa (iPhone) dik duran sayfada oyunu 90 derece çevirip ekrana yayar.
 const FS={ yan:false, red:false };
-{ const H=document.documentElement, req=H.requestFullscreen||H.webkitRequestFullscreen, oku=()=>{ let v=null; try{ v=localStorage.getItem('kapkac.yan2'); }catch(e){} return v===null?matchMedia('(pointer:coarse)').matches:v==='1'; }, yaz=v=>{ try{ localStorage.setItem('kapkac.yan2',v?'1':'0'); }catch(e){} };
+{ const H=document.documentElement, req=H.requestFullscreen||H.webkitRequestFullscreen, oku=()=>{ let v=null; try{ v=sessionStorage.getItem('kapkac.dik'); }catch(e){} return v!=='1'&&(matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches)); }, yaz=v=>{ try{ sessionStorage.setItem('kapkac.dik',v?'0':'1'); }catch(e){} };
   const tam=()=>!!(document.fullscreenElement||document.webkitFullscreenElement), izin=()=>!!req&&!FS.red&&(document.fullscreenEnabled||document.webkitFullscreenEnabled), dik=()=>innerWidth<innerHeight;
   let ist=oku();
   FS.mod=()=>izin()?'tam':dik()?'yan':''; // '' = bu cihazda yapılacak bir şey kalmadı, tuş gizlenir
