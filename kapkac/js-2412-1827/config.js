@@ -1,6 +1,6 @@
 'use strict';
 // KAPKAÇ merkezi denge ayarları. Oyun hissini değiştirmek için yalnız burayı düzenle.
-const SURUM='2312-2302';
+const SURUM='2412-1827';
 const CFG={
   surus:{ hiz:27.5, kalkis:1.25, donus:6.6, donusHiz:.15, direksiyon:[24,18], tutus:{kuru:21,islak:14,drift:6.5,hava:1.8}, yakala:[.0036,.21], fren:2.4, duvarSekme:.4, yol:4.4, merkezkac:1.15 },
   viraj:{ a:.0019, fa:.0092, b:.0011, fb:.0037 },          // yolun kıvrımı
@@ -22,6 +22,8 @@ const CFG={
   husumet:{ seri:3, xp:12 },
   kestirme:{ hiz:1.3, ic:6.15, dis:9.1, giris:14 },
   zorluk:[ {ad:'Kolay',hiz:[.9,.945],hata:.5,atak:.55,drift:.45,kest:.3}, {ad:'Normal',hiz:[.945,1],hata:.18,atak:1,drift:1,kest:.8}, {ad:'Zor',hiz:[.975,1],hata:.06,atak:1.35,drift:1.5,kest:1.1}, {ad:'Efsane',hiz:[1,1],hata:0,atak:1.7,drift:2.1,kest:1.3} ],
+  // engeller: bosBas = başlangıçta temiz yol (m), cift = aynı yerde ikinci engel ihtimali, arac = engelin park etmiş araç olma ihtimali, carp = çarpınca kalan hız, olayAra = sokak olayları arası (m)
+  engel:{ bosBas:170, cift:.18, arac:.2, carp:.55, carpArac:.45, olayAra:640, olayAraKaos:330, sandik:2 },
   yaris:{ boy:2600, savas:120, tanitim:2.4, bitisBekleme:28, enAz:45 },
   sesDosyalari:[], // örnek: 'haktan/kap_1'
   bot:{ calma:1.4, savunma:.38, turbo:.5, akrobasi:.6 } };
