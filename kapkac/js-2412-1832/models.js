@@ -7,13 +7,14 @@ const MAT = {
   taxi:{r:.38,c:.9,kind:1}, redcar:{r:.38,c:.9,kind:1}, policecar:{r:.4,c:.8,kind:1}, simit:{r:.5,b:.006}, barrier:{r:.45,b:.004}, barrier2:{r:.45,b:.004}, cone:{r:.5,b:.003},
   coin:{r:.3,m:.75,kind:4,shadow:false}, tree:{r:.8,kind:5}, bag:{r:.6,b:.006}, haktan:{r:.74,b:.012}, police:{r:.7,b:.008}, guven:{r:.78,b:.008} };
 const ANIM = {};   // karakter animasyon tablosu
-const loadImage = url => new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error('Resim yüklenemedi: '+url)); i.src=url; });
+const bekle=ms=>new Promise(r=>setTimeout(r,ms));
+// bağlantı bir an koparsa oyun vazgeçmesin: her dosya 5 kez denenir
+async function getir(url,tip,n=5){ let h; for(let i=0;i<n;i++){ const k=new AbortController(), t=setTimeout(()=>k.abort(),45000); try{ const r=await fetch(url,{signal:k.signal,cache:i?'reload':'default'}); if(!r.ok) throw new Error('dosya '+r.status); const v=await r[tip](); clearTimeout(t); return v; }catch(e){ clearTimeout(t); h=e; await bekle(500*(i+1)*(i+1)); } } const e=new Error('indirme '+url+' ('+h.message+')'); e.tur='ag'; throw e; }
+const loadImage = async url => { let h; for(let i=0;i<5;i++){ try{ return await new Promise((ok,no)=>{ const m=new Image(); m.onload=()=>ok(m); m.onerror=()=>no(1); m.src=url+(i?'?d='+i:''); }); }catch(e){ await bekle(500*(i+1)*(i+1)); } } const e=new Error('resim '+url); e.tur='ag'; throw e; };
 
 async function loadAssets(prog){
-  const man=await (await fetch('assets.json')).json(); prog(.03);
-  const resp=await fetch('assets-data.json'); const total=man.bytes*4/3; let text;
-  if(resp.body&&resp.body.getReader){ const rd=resp.body.getReader(),dec=new TextDecoder(),parts=[]; let got=0; for(;;){ const {done,value}=await rd.read(); if(done)break; got+=value.length; parts.push(dec.decode(value,{stream:true})); prog(.03+.67*Math.min(1,got/total)); } parts.push(dec.decode()); text=parts.join(''); } else text=await resp.text();
-  const bin=atob(JSON.parse(text)); text=null; const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); const buf=u8.buffer; prog(.74);
+  const man=await getir('assets.json','json'); prog(.03);
+  const u8=new Uint8Array(man.bytes); let sira=0,biten=0; const isci=async()=>{ while(sira<man.parts){ const i=sira++; const bin=atob(await getir('veri/'+i+'.json','json')), o=i*man.partBytes; for(let j=0;j<bin.length;j++) u8[o+j]=bin.charCodeAt(j); prog(.03+.67*(++biten/man.parts)); } }; await Promise.all([isci(),isci(),isci()]); const buf=u8.buffer; prog(.74);
   const names=Object.keys(man.models), extra=['road','road_n','walk','walk_n','noise','tabela']; const im=await Promise.all(names.map(n=>loadImage(man.models[n].tex)).concat(extra.map(n=>loadImage('tex/'+n+'.jpg')))); prog(.84);
   const ex=k=>im[names.length+extra.indexOf(k)]; R.road=texture(ex('road')); R.roadN=texture(ex('road_n'),{srgb:false}); R.walk=texture(ex('walk')); R.walkN=texture(ex('walk_n'),{srgb:false}); R.noise=texture(ex('noise'),{srgb:false});
   for(let i=0;i<names.length;i++){ const k=names[i],m=man.models[k],mat=Object.assign({tex:texture(im[i])},MAT[k]); const uv=new Uint16Array(buf,m.uv,m.n*2), idx=new Uint16Array(buf,m.idx,m.tris*3);
