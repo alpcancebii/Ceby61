@@ -109,7 +109,7 @@ function collide(dt){ for(const o of G.objs){ if(o.gone||o.kind==='fly') continu
 
 // ------------------------------------------------------------------ çizim
 const zero=new Float32Array(16);
-function buildEnv(){ E=envAt(G.dist,G.t0||0); if(G.pas){ E.pas=1; E.sunCol=[.5,.36,.2]; E.sun=dirOf(-.1,1.2); E.zen=[.5,.34,.2]; E.hor=[.62,.4,.22]; E.glow=[.25,.14,.05]; E.gnd=[.28,.2,.13]; E.fog=[.75,.47,.25]; E.fogD=1/95; E.wet=0; E.night=.4; E.lamp=0; E.rain=0; E.ray=0; E.exp=.86; E.bend=[0,0]; E.star=0; E.sat=1.08; }
+function buildEnv(){ E=envAt(G.dist,G.t0||0); if(G.pas){ E.pas=1; E.sunCol=[.5,.36,.2]; E.sun=dirOf(-.1,1.2); E.zen=[.5,.34,.2]; E.hor=[.62,.4,.22]; E.glow=[.25,.14,.05]; E.gnd=[.28,.2,.13]; E.fog=[.75,.47,.25]; E.fogD=1/95; E.wet=0; E.night=.4; E.lamp=0; E.rain=0; E.ray=0; E.exp=.86; E.star=0; E.sat=1.08; }
   if(G.policeZ<14&&G.state!=='menu'){ const k=smooth(14,5,G.policeZ), f=(G.t0*2.6)%1; const a=f<.5?1:.08,b=1.08-a; E.pl.set([-3,1.7,G.policeZ+1.4,17, 3,1.7,G.policeZ+1.4,17],0); E.pc.set([5.5*k*a,.25*k*a,.3*k*a, .25*k*b,.7*k*b,7*k*b],0); }
   if(G.power&&G.power.cay>0){ E.pl.set([G.x,1.1,.6,7],8); E.pc.set([3,1.2,.25],6); }
   E.hurt=(G.hurt||0)*.7; E.speedFx=G.state==='run'&&Set0.blur?clamp((G.speed-20)/26,0,.75)+(G.power.cay>0?.35:0):0; }
@@ -122,7 +122,7 @@ function camera(dt){ const c=G.cam, asp=R.canvas.clientWidth/R.canvas.clientHeig
 let rA='wait',rT=0,pA='wait',pT=0,rM=0;
 function runnerAnim(dt){ let an='run',spd=.72+G.speed/27; if(G.state==='menu'||(G.state==='run'&&G.intro<.95)){ an='wait'; spd=1; } else if(G.state==='caught'||G.state==='result'){ an='fall'; spd=1.1; } else if(G.air){ an='jump'; } else if(G.slide>0) an='slide'; if(an!==rA){ pA=rA; pT=rT; rA=an; rT=an==='run'?.2:0; rM=1; } rM=Math.max(0,rM-dt*(an==='run'?8:12)); rT+=dt*spd; pT+=dt*.4; }
 const HS=.0197;
-function drawScene(dt,view){ R.begin(); const cz=view.eye[2], back=G.state==='menu'||G.intro<2.2||G.state==='caught'||G.state==='result'; const cull=back?26:cz;
+function drawScene(dt,view){ R.begin(); R.prep(E,view); const cz=view.eye[2], back=G.state==='menu'||G.intro<2.2||G.state==='caught'||G.state==='result'; const cull=back?26:cz;
   if(G.pas) drawPasaj(E,12,-150,cull); else drawStreet(E,cull);
   for(const o of G.objs){ if(o.gone) continue; const far=o.z<-32;
     if(o.kind==='coin'){ R.add('coin',trs(o.x,o.y-.33,o.z,G.t0*3.2+o.z*.25,.0066),[1.3,1.12,.8,1],[.55,0,0,0],true); if(o.z>-40&&!o.adv) R.decal(o.x,o.z,.32,.3,.35); if(o.z>-26&&hash(Math.floor(G.t0*3)+Math.floor(o.x*9+o.bz-G.dist))>.86) R.glow(o.x+.12,o.y+.15,o.z+.2,.32,1.6,1.1,.4,1,G.t0*2); continue; }

@@ -15,12 +15,13 @@ const loadImage = async url => { let h; for(let i=0;i<5;i++){ try{ return await 
 async function loadAssets(prog){
   const man=await getir('assets.json','json'); prog(.03);
   const u8=new Uint8Array(man.bytes); let sira=0,biten=0; const isci=async()=>{ while(sira<man.parts){ const i=sira++; const bin=atob(await getir('veri/'+i+'.json','json')), o=i*man.partBytes; for(let j=0;j<bin.length;j++) u8[o+j]=bin.charCodeAt(j); prog(.03+.67*(++biten/man.parts)); } }; await Promise.all([isci(),isci(),isci()]); const buf=u8.buffer; prog(.74);
+  let uz={}; try{ uz=await getir('veri/uzak.json','json',2); }catch(e){} const u16=b=>{ const q=atob(b), a=new Uint8Array(q.length); for(let i=0;i<q.length;i++) a[i]=q.charCodeAt(i); return new Uint16Array(a.buffer); };
   const names=Object.keys(man.models), extra=['road','road_n','walk','walk_n','noise','tabela']; const im=await Promise.all(names.map(n=>loadImage(man.models[n].tex)).concat(extra.map(n=>loadImage('tex/'+n+'.jpg')))); prog(.84);
   const ex=k=>im[names.length+extra.indexOf(k)]; R.road=texture(ex('road')); R.roadN=texture(ex('road_n'),{srgb:false}); R.walk=texture(ex('walk')); R.walkN=texture(ex('walk_n'),{srgb:false}); R.noise=texture(ex('noise'),{srgb:false});
   for(let i=0;i<names.length;i++){ const k=names[i],m=man.models[k],mat=Object.assign({tex:texture(im[i])},MAT[k]); const uv=new Uint16Array(buf,m.uv,m.n*2), idx=new Uint16Array(buf,m.idx,m.tris*3);
-    if(m.anims) charMesh(k,m,buf,uv,idx,mat); else R.addMesh(k,{pos:new Int16Array(buf,m.pos,m.n*3),uv,nrm:new Uint8Array(buf,m.nrm,m.n*4),idx,lidx:new Uint16Array(buf,m.lidx,m.lod*3),lo:m.lo,hi:m.hi},mat);
+    if(m.anims) charMesh(k,m,buf,uv,idx,mat); else R.addMesh(k,{pos:new Int16Array(buf,m.pos,m.n*3),uv,nrm:new Uint8Array(buf,m.nrm,m.n*4),idx,lidx:new Uint16Array(buf,m.lidx,m.lod*3),uidx:uz[k]&&u16(uz[k]),lo:m.lo,hi:m.hi},mat);
     if(m.anims){ prog(.84+.12*i/names.length); await new Promise(r=>setTimeout(r)); } }
-  buildProps(ex('tabela')); prog(1);
+  buildProps(ex('tabela')); prog(.98); await new Promise(r=>setTimeout(r)); if(document.readyState==='loading') await new Promise(r=>addEventListener('DOMContentLoaded',r)); buildGround(); dunyaKur(); prog(1);
 }
 function charMesh(k,m,buf,uv,idx,mat){
   const nv=m.nv, map=new Uint16Array(buf,m.map,m.n), clips=[]; let start=0; ANIM[k]={}; const sp=[0,1,2].map(a=>m.hi[a]-m.lo[a]);
@@ -81,7 +82,7 @@ function buildProps(tabela){
     for(const z of [-2,-6]){ b.tube([[0,6.8,z],[0,5.2,z]],.02,brass,4); b.ball(0,5.05,z,.3,.24,.3,warm,8); } add(b,'pasaj',{two:true,r:.5,shadow:false}); }
   { const b=new PB(), s=pal('#ffb340',1); for(const x of [-1.25,1.05]) b.box(x,0,-.3,x+.2,3.1,.3,wall2).box(x-.05,0,-.35,x+.25,.4,.35,brass); b.box(-1.35,3.1,-.35,1.35,3.95,.35,wall2); b.box(-1.4,3.95,-.4,1.4,4.05,.4,brass); for(let i=0;i<10;i++) b.ball(-1.2+i*.267,3.13,.36,.05,.05,.05,s,5); for(const x of [-1.15,1.15]) for(let i=0;i<9;i++) b.ball(x,.55+i*.29,.33,.045,.045,.045,s,5); add(b,'portal'); const tex=canvasTex(512,160,g=>{ g.fillStyle='#2a0d0a'; g.fillRect(0,0,512,160); g.fillStyle='#ffd27a'; g.font='900 118px Anton,Impact,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('PASAJ',256,88); },{wrap:false}); const q=new PB(); texQuad(-1.2,3.2,1.2,3.88,.37,0,0,1,1,q); q.add('portalsign',{kind:4,r:.4,tex}); }
   { const b=new PB(); b.box(-.5,-.5,-.5,.5,.5,.5,pal('#ffffff',1)); add(b,'cube',{shadow:false,refl:false}); }
-  buildKarts(add);
+  buildKarts(add); buildDunyaModel(add);
   const pt=texture(PAL.c,{mip:false}); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); mats.forEach(m=>m.tex=pt);
   // ufuk çizgisi: apartmanlar, kubbeler, minareler. G=silüet, R=pencere
   R.line=canvasTex(2048,256,(g,w,h)=>{ let s=7; const rn=()=>(s=(s*16807)%2147483647)/2147483647; g.clearRect(0,0,w,h); g.fillStyle='#0f0'; for(let x=0;x<w;){ const bw=22+rn()*46,bh=50+rn()*95; g.fillRect(x,h-bh,bw,bh); if(rn()<.3) g.fillRect(x+bw*.3,h-bh-14,4,14); x+=bw*.92; } const mosque=(x,k)=>{ g.beginPath(); g.arc(x,h-105*k,46*k,Math.PI,0); g.fill(); g.fillRect(x-60*k,h-105*k,120*k,105*k); g.beginPath(); g.arc(x-50*k,h-85*k,24*k,Math.PI,0); g.arc(x+50*k,h-85*k,24*k,Math.PI,0); g.fill(); for(const d of [-84,84]){ g.fillRect(x+d*k-4*k,h-185*k,8*k,185*k); g.beginPath(); g.moveTo(x+d*k-5*k,h-185*k); g.lineTo(x+d*k,h-225*k); g.lineTo(x+d*k+5*k,h-185*k); g.fill(); g.fillRect(x+d*k-8*k,h-150*k,16*k,5*k); } }; mosque(1075,1); mosque(300,.8); mosque(1700,.9); g.globalCompositeOperation='source-atop'; g.fillStyle='#ff0'; for(let i=0;i<1500;i++) g.fillRect((rn()*w)|0,h-rn()*130,3,4); },{srgb:false});
