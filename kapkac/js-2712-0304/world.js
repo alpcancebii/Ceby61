@@ -2,15 +2,23 @@
 // Zaman/hava döngüsü, sokak yerleşimi, parçacıklar.
 const MOODS = [
  {n:'golden', az:-.24,el:.50,v:[-.10,.15], sunCol:[6.6,4.1,2.0], zen:[.12,.22,.52], hor:[.70,.44,.34], glow:[.95,.46,.14], gnd:[.27,.20,.17], fog:[.56,.36,.27], fogD:1/185, wet:.30, night:0, lamp:0, star:0, rain:0, exp:.74, ray:.5, sat:1.12, lift:[.0,.008,.03], gain:[1.03,1.0,.96]},
- {n:'kizil', az:-.18,el:.40,v:[-.05,.085], sunCol:[6.4,2.5,.95], zen:[.12,.10,.34], hor:[.62,.20,.21], glow:[1.35,.36,.09], gnd:[.24,.15,.17], fog:[.46,.19,.20], fogD:1/170, wet:.34, night:.4, lamp:.35, star:0, rain:0, exp:.8, ray:.6, sat:1.14, lift:[.02,.0,.045], gain:[1.04,.98,.97]},
+ {n:'kizil', az:-.18,el:.40,v:[-.05,.085], sunCol:[6.4,2.5,.95], zen:[.10,.14,.36], hor:[.60,.34,.24], glow:[1.25,.44,.10], gnd:[.24,.19,.16], fog:[.42,.28,.22], fogD:1/170, wet:.34, night:.4, lamp:.35, star:0, rain:0, exp:.8, ray:.6, sat:1.14, lift:[.01,.002,.025], gain:[1.03,.99,.97]},
  {n:'mavi', az:.3,el:.62,v:[.05,.05], sunCol:[.55,.68,1.35], zen:[.022,.05,.17], hor:[.20,.19,.36], glow:[.42,.20,.22], gnd:[.045,.05,.085], fog:[.13,.13,.25], fogD:1/160, wet:.55, night:.9, lamp:1, star:.5, rain:0, exp:1.15, ray:.15, sat:1.12, lift:[.0,.006,.035], gain:[1.02,.99,1.02]},
  {n:'gece', az:.35,el:.7,v:[.07,.2], sunCol:[.32,.45,.85], zen:[.008,.016,.05], hor:[.055,.07,.13], glow:[.10,.12,.18], gnd:[.030,.032,.05], fog:[.045,.055,.10], fogD:1/130, wet:1, night:1, lamp:1.15, star:.15, rain:1, exp:1.35, ray:.0, sat:1.1, lift:[.0,.008,.03], gain:[1.02,1.0,1.0]},
  {n:'safak', az:.26,el:.42,v:[.10,.10], sunCol:[5.2,3.1,2.4], zen:[.18,.27,.58], hor:[.72,.46,.48], glow:[.95,.42,.28], gnd:[.26,.21,.23], fog:[.54,.38,.42], fogD:1/160, wet:.75, night:.12, lamp:.1, star:0, rain:0, exp:.78, ray:.7, sat:1.1, lift:[.015,.0,.035], gain:[1.02,1.0,1.0]} ];
-const SEMT_LEN=650;
+// CADDE 2.0 ek havalar: gündüz, mor akşam, yağmursuz gece
+MOODS.push(
+ {n:'mor', az:-.05,el:.34,v:[-.02,.045], sunCol:[3.5,1.9,1.45], zen:[.05,.095,.29], hor:[.38,.27,.32], glow:[1.05,.42,.22], gnd:[.14,.13,.14], fog:[.24,.20,.25], fogD:1/175, wet:.3, night:.68, lamp:.75, star:.15, rain:0, exp:.94, ray:.45, sat:1.12, lift:[.006,.004,.028], gain:[1.02,.99,.99]},
+ {n:'aksam', az:.15,el:.6,v:[.1,.12], sunCol:[.62,.74,1.3], zen:[.012,.026,.095], hor:[.13,.12,.25], glow:[.26,.20,.24], gnd:[.045,.045,.07], fog:[.085,.09,.17], fogD:1/185, wet:.35, night:1, lamp:1.15, star:.9, rain:0, exp:1.28, ray:.08, sat:1.12, lift:[.0,.007,.035], gain:[1.02,1.0,1.02]},
+ {n:'gun', az:.25,el:.85,v:[.2,.7], sunCol:[6.2,5.4,4.4], zen:[.10,.26,.62], hor:[.50,.62,.78], glow:[.34,.30,.22], gnd:[.27,.26,.24], fog:[.52,.62,.76], fogD:1/210, wet:.12, night:0, lamp:0, star:0, rain:0, exp:.84, ray:.12, sat:1.1, lift:[.0,.004,.02], gain:[1.01,1.0,1.0]} );
+const MD=Object.fromEntries(MOODS.map((m,i)=>[m.n,i]));
+// pist başına hava akışı; her adım yaklaşık 560 m'de yumuşakça değişir
+const HAVA={ sahil:['golden','golden','kizil','mor','aksam'], aksam:['kizil','mor','mavi','aksam','aksam'], yagmur:['mavi','gece','gece','gece','mavi'], safak:['safak','safak','gun','gun','gun'], dis:['golden','kizil','mor','aksam','safak','gun'] };
+const SEMT_LEN=650, GUNES=.62; // güneşin dünya yönü: denizin üstü
 const mixv=(a,b,t)=>Array.isArray(a)?a.map((x,i)=>lerp(x,b[i],t)):lerp(a,b,t);
 const dirOf=(az,el)=>[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];
-function envAt(dist,t){ const k=dist/SEMT_LEN, i=Math.floor(k), f=smooth(.72,1,k-i); const a=MOODS[i%MOODS.length], b=MOODS[(i+1)%MOODS.length]; const E={}; for(const q in a) if(q!=='n') E[q]=mixv(a[q],b[q],f);
-  E.sun=dirOf(E.az,E.el); E.sunV=dirOf(E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.bend=[Math.sin(dist*.0033)*.00115+Math.sin(dist*.0011+1)*.0006,.00062]; E.pl=new Float32Array(12); E.pc=new Float32Array(9); E.bloom=lerp(.28,.55,E.night); return E; }
+function envAt(dist,t){ const Y=typeof K!=='undefined'&&K.on&&K.view==='yaris', L=Y?HAVA[TRK[K.trk].h]:HAVA.dis, md=Y?Math.max(0,dist-K.base):dist, k=md/(Y?560:1100), i=Math.floor(k), f=smooth(.45,1,k-i), q=j=>MOODS[MD[Y?L[Math.min(j,L.length-1)]:L[j%L.length]]]; const a=q(i), b=q(i+1); const E={}; for(const q in a) if(q!=='n') E[q]=mixv(a[q],b[q],f);
+  E.sun=dirOf(GUNES+E.az,E.el); E.sunV=dirOf(GUNES+E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.pl=new Float32Array(12); E.pc=new Float32Array(9); E.bloom=lerp(.28,.55,E.night); const sh=TR.sahil(dist+40); E.fogD*=lerp(.85,.5,sh); { const p=TR.nokta(dist,0,0); E.deniz=TR.kiyiUzak(p[0],p[2])>-430?1:0; } return E; }
 const hash=n=>{ const x=Math.sin(n*127.1)*43758.5453; return x-Math.floor(x); };
 
 // ---- parçacıklar
@@ -31,28 +39,12 @@ function ambientPx(E,dt,speed,pas){ if(pas) return; leafAcc+=dt*(E.rain>.3?0:3+s
 
 // ---- sokak
 const W={ laneX:[-3.6,-1.2,1.2,3.6], roadHalf:5.1, facade:11.6 };
-const SP=-165;
-const Str={ deco:[], cur:{L:34,R:34}, propIn:0, last:'' };
+const SP=-165, Str={ deco:[1] };
 const TINT={ bld2:[[1,1,1],[1.05,.82,.72],[.95,.98,.9],[1.08,.98,.72],[.86,.92,1.02]], bld3:[[1,1,1],[1.1,.92,.66],[.82,.9,.86],[1.02,.78,.74],[.95,.95,1]], bld4:[[1,1,1],[1.12,1,.92],[.9,1,1.12],[1.1,.9,.86]], bld1:[[1,1,1]] };
 const BS={bld1:.15,bld2:.19,bld3:.19,bld4:.19};
 const CLOTH=[[.62,.08,.09],[.08,.2,.45],[.72,.66,.55],[.1,.32,.2],[.75,.42,.08],[.35,.12,.34],[.55,.6,.68],[.05,.05,.06],[.7,.3,.33]];
 const PANTS=[[.05,.07,.13],[.22,.18,.13],[.05,.05,.055],[.3,.3,.32],[.12,.16,.26]];
-function resetStreet(){ Str.deco=[]; Str.cur={L:34,R:34}; Str.propIn=0; for(let z=20;z>SP;z-=7) addProp(z); fillStreet(); }
-function fillStreet(){ for(const s of ['L','R']) while(Str.cur[s]>SP-20){ let key; do key=pick(['bld1','bld2','bld3','bld4','bld2','bld3','bld4']); while(key===Str.last&&Math.random()<.8); Str.last=key; const m=R.mesh[key], sc=BS[key]*rand(.96,1.04), hy=key==='bld1'?1:rand(.82,1.16); const half=m.hi[2]*sc, gap=rand(.1,.9), z=Str.cur[s]-gap-half; Str.cur[s]=z-half; const L=s==='L'; const x=(L?-1:1)*(W.facade+m.hi[0]*sc); const t=pick(TINT[key]);
-      Str.deco.push({k:key,x,y:.18,z,yaw:L?0:Math.PI,s:sc,sy:sc*hy,back:half,tint:[...t,1],par:[0,Math.random(),0,0]});
-      if(key!=='bld1'&&Math.random()<.75) Str.deco.push({k:'shop'+((Math.random()*SIGNS.length)|0),x:L?-W.facade-.05:W.facade-1.05,y:4.1+rand(0,.8),z:z+half*rand(.5,.8)*(Math.random()<.5?1:-1),yaw:0,s:1,back:0,sign:1}); } }
-function addProp(z){ const s=Math.random()<.5?-1:1, r=Math.random(), D=Str.deco; const add=(k,x,yaw,o={})=>D.push(Object.assign({k,x:s*(x+1.2),y:.18,z:z+rand(-1.5,1.5),yaw,s:1,back:1.5},o)); const face=s<0?Math.PI/2:-Math.PI/2;
-  if(r<.16) add('bench',7.1,face); else if(r<.3) add('planter',7.2,Math.PI/2); else if(r<.38) add('bin',7,0); else if(r<.45) add('simit',7.4,s<0?0:Math.PI,{s:.021}); else if(r<.5) add('busstop',7.6,face); else if(r<.57) add('cat',rand(6.6,8.6),rand(0,6.28),{s:.85}); else ped(s*rand(7.8,10.6),z); if(Math.random()<.55) ped(-s*rand(7.8,10.6),z+rand(-2,2)); }
-function ped(x,z){ const walk=Math.random()<.82, dir=Math.random()<.5?1:-1; const c=pick(CLOTH),p=pick(PANTS); Str.deco.push({k:'_ped',x,y:.18,z,yaw:walk?(dir>0?0:Math.PI):rand(0,6.28),s:.0197*rand(.9,1.03),vz:walk?dir*rand(1,1.6):0,ph:rand(0,9),walk,c:[...c,1],p:[...p,1],back:1}); }
-function stepStreet(dt,dz,keep=14){ for(const d of Str.deco) d.z+=dz+(d.vz||0)*dt; Str.cur.L+=dz; Str.cur.R+=dz; Str.deco=Str.deco.filter(d=>d.z-d.back<keep); fillStreet(); Str.propIn-=dz; if(Str.propIn<=0){ addProp(SP); Str.propIn=rand(4.5,9); } }
-function drawStreet(E,camZ){
-  for(const d of Str.deco){ if(d.z-d.back>camZ+1.5) continue; if(Math.abs(d.x)<10.3&&kesIci(d.x,d.z)) continue; const far=d.z<-36; if(d.k==='_ped'){ if(d.z>-85) drawChar('haktan',d.walk?'walk':'wait',E.t*(d.walk?1.05:1)+d.ph,trs(d.x,d.y,d.z,d.yaw,d.s),d.c,d.p,null,0,0,d.z<-13); if(d.z>-40) R.decal(d.x,d.z,.55,.5,.5,.2); continue; }
-    if(d.sign&&d.z<-110) continue; R.add(d.k,trs(d.x,d.y,d.z,d.yaw,d.s,0,0,d.sy||d.s),d.tint,d.par||(d.sign?[.12+E.night*1.5,0,0,0]:[1,0,0,0]),far); if(d.k!=='_ped'&&d.back===1.5&&d.z>-40) R.decal(d.x,d.z,1.1,1.1,.5,.2); }
-  const s=E.scroll; for(let k=Math.floor((s-10)/24);(k+.5)*24-s<150;k++){ const zl=s-(k+.5)*24, zt=s-k*24; for(const sd of [-1,1]){ const h=hash(k*2+(sd>0?1:0)+3.3); if(zl<camZ+1&&!kesIci(sd*6.4,zl)){ R.add('lamp',trs(sd*6.4,.18,zl,sd<0?0:Math.PI,1),ONE,[.25+E.lamp*3.2,0,0,0]); if(zl>-40) R.decal(sd*6.4,zl,.4,.4,.55,.2); if(E.lamp>.1&&zl>-100) R.glow(sd*5.45,5.36,zl,.85,1.1*E.lamp,.62*E.lamp,.26*E.lamp); }
-      if(zt<camZ+5&&zt>-140&&!kesIci(sd*7.3,zt+h*2-1)){ const g=lerp(1,.8,h); R.add('tree',trs(sd*7.3,.12,zt+h*2-1,h*6.28,.078+h*.014,Math.sin(E.t*1.1+h*40)*.013,Math.sin(E.t*.83+h*23)*.013),[1.12*g,.92*g,.6+.35*h,1],ZERO,zt<-28); if(zt>-45) R.decal(sd*7.3,zt+h*2-1,.9,.9,.7,.2); } }
-    if(k%2===0&&zt-6<camZ&&zt>-110) R.add('garland',trs(0,0,zt-6,0,1.115,0,0,1,1),ONE,[.7+E.night*2.6,0,0,0]); }
-  const si=Math.max(1,Math.round((s+20)/SEMT_LEN)); for(const q of [si,si+1]){ const z=s-q*SEMT_LEN; if(z<camZ&&z>-155){ R.add('gantry',trs(0,0,z,0,1.27,0,0,1,1),ONE,[1,0,0,0]); R.add('semt'+(q%SEMT.length),trs(0,0,z,0,1),ONE,[.12+E.night*.7,0,0,0]); } }
-}
+const resetStreet=()=>{}, stepStreet=()=>{}; // sokak artık sabit bir dünya: bkz. dunya.js
 function drawPasaj(E,z0,z1,camZ){ const s=E.scroll; for(let k=Math.floor((s-12)/8);k*8-s<150;k++){ const z=s-k*8; if(z>z0||z<z1) continue; R.add('pasaj',trs(0,0,z,0,1.3,0,0,1.1,1),ONE,[1.15,0,0,0]); for(const q of [-2,-6]) R.glow(0,5.55,z+q,.9,1,.6,.25); } }
 
 // ---- karakter çizimi
