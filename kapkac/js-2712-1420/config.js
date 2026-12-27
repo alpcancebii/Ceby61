@@ -1,6 +1,6 @@
 'use strict';
 // KAPKAÇ merkezi denge ayarları. Oyun hissini değiştirmek için yalnız burayı düzenle.
-const SURUM='2712-0304';
+const SURUM='2712-1420';
 const CFG={
   // simcade sürüş, SI birimleri (m, sn, m/sn). Gösterge = hız * 3.6
   surus:{ vites:[3.2,2.2,1.65,1.3,1.05,.87], devirK:171, kirmizi:7200, rolanti:950, vitesSn:.13, itme:3.95, cekis:9.4, surukleme:.00152, yuvarlanma:.25,

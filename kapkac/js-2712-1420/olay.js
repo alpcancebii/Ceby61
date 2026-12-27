@@ -10,7 +10,7 @@ function genKes(seed,trk,len,T){ const r=mul32(seed^0x5bd1), L=[], B=K.base; for
 const kesAt=s=>{ for(const c of K.ks) if(s>c.a-6&&s<c.b+14) return c; return null; };
 // aracın o noktadaki yol sınırı
 const YS={lo:-4.4,hi:4.4};
-function sinir(k){ const Y=TR.gen(K.base+k.s)-.72, C=CFG.kestirme; YS.lo=-Y; YS.hi=Y; const wi=k.ic; k.ic=0; const c=kesAt(k.s); if(!c||c.kapali) return; const q=k.x*c.sd; let l=-Y,h=Y; const dis=C.dis+c.d, ic=C.ic+c.d; if(k.s<c.a) h=lerp(Y,dis,(k.s-c.a+6)/6); else if(k.s<c.a+C.giris) h=dis; else if(k.s<c.b-C.giris){ if(q>5.2+c.d||wi){ l=ic; h=dis; k.ic=1; if(!wi){ if(q<5.95+c.d&&k===K.me){ G.shake=.3; Ses.carp(.8)||Snd.hit(); k.v*=.7; } if(k===K.me){ K.cnt.kest++; pop('KESTİRME: '+KAD[c.th],'pw'); Snd.power(); } k.st.kest++; } } } else if(k.s<c.b){ h=dis; } else h=lerp(dis,Y,clamp((k.s-c.b)/12,0,1)); if(c.sd>0){ YS.lo=l; YS.hi=h; } else { YS.lo=-h; YS.hi=-l; } }
+function sinir(k){ const Y=TR.gen(K.base+k.s)-.72-Math.max(0,AM.kutu(k.krt).hw-.89), C=CFG.kestirme; YS.lo=-Y; YS.hi=Y; const wi=k.ic; k.ic=0; const c=kesAt(k.s); if(!c||c.kapali) return; const q=k.x*c.sd; let l=-Y,h=Y; const dis=C.dis+c.d, ic=C.ic+c.d; if(k.s<c.a) h=lerp(Y,dis,(k.s-c.a+6)/6); else if(k.s<c.a+C.giris) h=dis; else if(k.s<c.b-C.giris){ if(q>5.2+c.d||wi){ l=ic; h=dis; k.ic=1; if(!wi){ if(q<5.95+c.d&&k===K.me){ G.shake=.3; Ses.carp(.8)||Snd.hit(); k.v*=.7; } if(k===K.me){ K.cnt.kest++; pop('KESTİRME: '+KAD[c.th],'pw'); Snd.power(); } k.st.kest++; } } } else if(k.s<c.b){ h=dis; } else h=lerp(dis,Y,clamp((k.s-c.b)/12,0,1)); if(c.sd>0){ YS.lo=l; YS.hi=h; } else { YS.lo=-h; YS.hi=-l; } }
 const zemin=(x,s)=>{ const d=TR.gen(K.base+s)-5.1; return .2*smooth(4.9+d,5.3+d,Math.abs(x)); }; // kaldırım yüksekliği
 
 // ---- sokak olayları
