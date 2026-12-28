@@ -116,53 +116,6 @@
    263786
   ]
  },
- "roket": {
-  "dosya": "silah/roket.mp3",
-  "event": "Roket ateşleme",
-  "loop": false,
-  "volume": 0.6,
-  "sources": [
-   480870
-  ]
- },
- "marti_fuzesi": {
-  "dosya": "silah/marti_fuzesi.mp3",
-  "event": "Martı füzesi fırlatıldığında tek ses olarak çal",
-  "loop": false,
-  "volume": 0.75,
-  "sources": [
-   263786,
-   480870
-  ]
- },
- "karpuz": {
-  "dosya": "silah/karpuz.mp3",
-  "event": "Karpuz parçalandığında",
-  "loop": false,
-  "volume": 0.75,
-  "sources": [
-   "karpuz"
-  ]
- },
- "simit": {
-  "dosya": "silah/simit.mp3",
-  "event": "Simit fırlatıldığında",
-  "loop": false,
-  "volume": 0.53,
-  "sources": [
-   "simit",
-   171321
-  ]
- },
- "tup": {
-  "dosya": "silah/tup.mp3",
-  "event": "Tüp yere bırakıldığında",
-  "loop": false,
-  "volume": 0.65,
-  "sources": [
-   "tup"
-  ]
- },
  "patlama": {
   "dosya": "silah/patlama.mp3",
   "event": "Tüp patladığında",
@@ -170,16 +123,6 @@
   "volume": 0.62,
   "sources": [
    784205
-  ]
- },
- "simsek": {
-  "dosya": "silah/simsek.mp3",
-  "event": "Şimşek kullanıldığında",
-  "loop": false,
-  "volume": 0.5,
-  "sources": [
-   398274,
-   740198
   ]
  },
  "sayac": {
@@ -252,6 +195,168 @@
   "volume": 0.36,
   "sources": [
    887837
+  ]
+ },
+ "gAvci": {
+  "dosya": "silah/gAvci.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.72,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "fuzePat": {
+  "dosya": "silah/fuzePat.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.95,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gUclu": {
+  "dosya": "silah/gUclu.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.55,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "ucluVur": {
+  "dosya": "silah/ucluVur.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gMayin": {
+  "dosya": "silah/gMayin.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.5,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "mayinPat": {
+  "dosya": "silah/mayinPat.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.9,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gSok": {
+  "dosya": "silah/gSok.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.95,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "sokVur": {
+  "dosya": "silah/sokVur.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gEmp": {
+  "dosya": "silah/gEmp.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.8,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "empVur": {
+  "dosya": "silah/empVur.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gEmici": {
+  "dosya": "silah/gEmici.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.62,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gKalkan": {
+  "dosya": "silah/gKalkan.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "kalkanVur": {
+  "dosya": "silah/kalkanVur.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.8,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gKars": {
+  "dosya": "silah/gKars.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gKv": {
+  "dosya": "silah/gKv.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.75,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gYukleme": {
+  "dosya": "silah/gYukleme.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.8,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "gLider": {
+  "dosya": "silah/gLider.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 0.75,
+  "sources": [
+   "CADDE sentez"
+  ]
+ },
+ "liderPat": {
+  "dosya": "silah/liderPat.mp3",
+  "event": "Silah",
+  "loop": false,
+  "volume": 1.0,
+  "sources": [
+   "CADDE sentez"
   ]
  }
 }

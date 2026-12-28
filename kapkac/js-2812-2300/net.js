@@ -1,10 +1,10 @@
 'use strict';
 // Oda bağlantısı. Her oyuncu tek bir "son durum" nesnesi yayınlar; herkes herkesin son halini görür.
 // Claude sayfasında: room özelliği. Kendi adresinde: WebRTC (PeerJS), odayı kuran merkez olur.
-const WEB_URL='https://alpcancebii.github.io/Ceby61/kapkac/?track=atasehir';
+const WEB_URL='https://alpcancebii.github.io/Ceby61/kapkac/';
 const WEB_LIVE=true; // GitHub sayfası yayına girince true yap
 const Net={ kind:null, api:null, sess:null, ready:null };
-const CODEC='ABCDEFGHJKMNPRSTUVYZ23456789', newCode=()=>Array.from({length:5},()=>CODEC[(Math.random()*CODEC.length)|0]).join(''), cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
+const CODEC='ABCDEFGHJKMNPRSTUVYZ23456789', newCode=()=>(BEN===7?'A':CODEC[1+((Math.random()*(CODEC.length-1))|0)])+Array.from({length:4},()=>CODEC[(Math.random()*CODEC.length)|0]).join(''), cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 const wait=ms=>new Promise(r=>setTimeout(r,ms)); const within=(p,ms,e)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error(e||'timeout')),ms))]);
 Net.init=()=>Net.ready||(Net.ready=(async()=>{
   if(window.claude&&window.claude.use){ try{ const r=await within(window.claude.use('room'),12000); if(r){ for(let i=0;i<20&&!r.connected();i++) await wait(200); if(r.connected()){ r.presence({me:{p:PID,n:txt(Sv.name,12)}}).catch(()=>{}); Net.api=r; Net.kind='room'; return 'room'; } } }catch(e){} return Net.kind='none'; }

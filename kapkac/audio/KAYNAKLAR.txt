@@ -16,10 +16,7 @@ WAV dosyaları düzenlenmiş 44,1 kHz 16 bit mono kopyalardır. Kaynağa göre k
 553248  City Street by NachtmahrTV • https://freesound.org/people/NachtmahrTV/sounds/553248/
 263786  Seagull single call by steaq • https://freesound.org/people/steaq/sounds/263786/
 480870  LAUNCH (Futuristic) by C3Sabertooth • https://freesound.org/people/C3Sabertooth/sounds/480870/
-karpuz  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
-simit  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
 171321  Fast Swoosh.wav by swidmark • https://freesound.org/people/swidmark/sounds/171321/
-tup  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
 784205  Cartoon Explosion (designed on cassette tape lol) by modusmogulus • https://freesound.org/people/modusmogulus/sounds/784205/
 398274  Electricity by FlashTrauma • https://freesound.org/people/FlashTrauma/sounds/398274/
 740198  Zapping - High Voltage Electricity Buzz Isolated by el_boss • https://freesound.org/people/el_boss/sounds/740198/
@@ -30,3 +27,5 @@ tup  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
 528958  Level Up / Mission Complete by Beetlemuse • https://freesound.org/people/Beetlemuse/sounds/528958/
 467951  UI Button Click by benzix2 • https://freesound.org/people/benzix2/sounds/467951/
 887837  UI  Click 2 by CAT-FOX_ALEX • https://freesound.org/people/CAT-FOX_ALEX/sounds/887837/
+
+silah/g*.mp3, *Pat.mp3, *Vur.mp3  CADDE için tools/silah/ses.py ile sentezlendi. Dış kayıt kullanılmadı.
