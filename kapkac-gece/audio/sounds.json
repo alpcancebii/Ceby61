@@ -1,0 +1,257 @@
+{
+ "motor_rolanti": {
+  "dosya": "arac/motor_rolanti.wav",
+  "event": "Araç çalışırken düşük devir",
+  "loop": true,
+  "volume": 0.22,
+  "sources": [
+   349171
+  ]
+ },
+ "motor_devir": {
+  "dosya": "arac/motor_devir.wav",
+  "event": "Gaz verince hızla birlikte tonu yükselt",
+  "loop": true,
+  "volume": 0.33,
+  "sources": [
+   370887
+  ]
+ },
+ "gaz": {
+  "dosya": "arac/gaz.mp3",
+  "event": "Kalkışta gaz verme",
+  "loop": false,
+  "volume": 0.55,
+  "sources": [
+   678961
+  ]
+ },
+ "drift": {
+  "dosya": "arac/drift.mp3",
+  "event": "Lastik kaymaya başladığında",
+  "loop": false,
+  "volume": 0.4,
+  "sources": [
+   271337
+  ]
+ },
+ "drift_loop": {
+  "dosya": "arac/drift_loop.wav",
+  "event": "Uzun drift sırasında",
+  "loop": true,
+  "volume": 0.29,
+  "sources": [
+   271337
+  ]
+ },
+ "nitro": {
+  "dosya": "arac/nitro.mp3",
+  "event": "Turbo devreye girdiğinde",
+  "loop": false,
+  "volume": 0.63,
+  "sources": [
+   404333
+  ]
+ },
+ "turbo_tahliye": {
+  "dosya": "arac/turbo_tahliye.mp3",
+  "event": "Turbo bırakıldığında",
+  "loop": false,
+  "volume": 0.45,
+  "sources": [
+   659544
+  ]
+ },
+ "korna": {
+  "dosya": "arac/korna.mp3",
+  "event": "Çift korna",
+  "loop": false,
+  "volume": 0.43,
+  "sources": [
+   66586
+  ]
+ },
+ "carpisma": {
+  "dosya": "arac/carpisma.mp3",
+  "event": "Hafif çarpma",
+  "loop": false,
+  "volume": 0.52,
+  "sources": [
+   332058
+  ]
+ },
+ "metal_darbe": {
+  "dosya": "arac/metal_darbe.mp3",
+  "event": "Sert çarpma",
+  "loop": false,
+  "volume": 0.64,
+  "sources": [
+   587443
+  ]
+ },
+ "rampa": {
+  "dosya": "arac/rampa.mp3",
+  "event": "Rampadan uçuş",
+  "loop": false,
+  "volume": 0.46,
+  "sources": [
+   449989
+  ]
+ },
+ "cadde": {
+  "dosya": "ortam/cadde.wav",
+  "event": "Yarış boyunca arka planda şehir trafiği",
+  "loop": true,
+  "volume": 0.11,
+  "sources": [
+   553248
+  ]
+ },
+ "marti": {
+  "dosya": "silah/marti.mp3",
+  "event": "Martı ötüşü",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   263786
+  ]
+ },
+ "roket": {
+  "dosya": "silah/roket.mp3",
+  "event": "Roket ateşleme",
+  "loop": false,
+  "volume": 0.6,
+  "sources": [
+   480870
+  ]
+ },
+ "marti_fuzesi": {
+  "dosya": "silah/marti_fuzesi.mp3",
+  "event": "Martı füzesi fırlatıldığında tek ses olarak çal",
+  "loop": false,
+  "volume": 0.75,
+  "sources": [
+   263786,
+   480870
+  ]
+ },
+ "karpuz": {
+  "dosya": "silah/karpuz.mp3",
+  "event": "Karpuz parçalandığında",
+  "loop": false,
+  "volume": 0.75,
+  "sources": [
+   "karpuz"
+  ]
+ },
+ "simit": {
+  "dosya": "silah/simit.mp3",
+  "event": "Simit fırlatıldığında",
+  "loop": false,
+  "volume": 0.53,
+  "sources": [
+   "simit",
+   171321
+  ]
+ },
+ "tup": {
+  "dosya": "silah/tup.mp3",
+  "event": "Tüp yere bırakıldığında",
+  "loop": false,
+  "volume": 0.65,
+  "sources": [
+   "tup"
+  ]
+ },
+ "patlama": {
+  "dosya": "silah/patlama.mp3",
+  "event": "Tüp patladığında",
+  "loop": false,
+  "volume": 0.62,
+  "sources": [
+   784205
+  ]
+ },
+ "simsek": {
+  "dosya": "silah/simsek.mp3",
+  "event": "Şimşek kullanıldığında",
+  "loop": false,
+  "volume": 0.5,
+  "sources": [
+   398274,
+   740198
+  ]
+ },
+ "sayac": {
+  "dosya": "yaris/sayac.mp3",
+  "event": "3, 2 veya 1 için tek sinyal",
+  "loop": false,
+  "volume": 0.39,
+  "sources": [
+   434795
+  ]
+ },
+ "basla": {
+  "dosya": "yaris/basla.mp3",
+  "event": "Başla sinyali",
+  "loop": false,
+  "volume": 0.47,
+  "sources": [
+   434795
+  ]
+ },
+ "kutu": {
+  "dosya": "yaris/kutu.mp3",
+  "event": "Soru işaretli kutuyu toplama",
+  "loop": false,
+  "volume": 0.36,
+  "sources": [
+   368492
+  ]
+ },
+ "guc": {
+  "dosya": "yaris/guc.mp3",
+  "event": "Güç hazır",
+  "loop": false,
+  "volume": 0.32,
+  "sources": [
+   464908
+  ]
+ },
+ "bitis": {
+  "dosya": "yaris/bitis.mp3",
+  "event": "Bitiş çizgisini geçme",
+  "loop": false,
+  "volume": 0.58,
+  "sources": [
+   656643
+  ]
+ },
+ "zafer": {
+  "dosya": "yaris/zafer.mp3",
+  "event": "Birincilik ekranı",
+  "loop": false,
+  "volume": 0.38,
+  "sources": [
+   528958
+  ]
+ },
+ "tik": {
+  "dosya": "menu/tik.mp3",
+  "event": "Menü butonu",
+  "loop": false,
+  "volume": 0.41,
+  "sources": [
+   467951
+  ]
+ },
+ "sec": {
+  "dosya": "menu/sec.mp3",
+  "event": "Seçimi onaylama",
+  "loop": false,
+  "volume": 0.36,
+  "sources": [
+   887837
+  ]
+ }
+}

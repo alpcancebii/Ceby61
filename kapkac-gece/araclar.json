@@ -1,0 +1,23 @@
+{
+ "aciklama": "Yeni araç: GLB dosyasını model/ klasörüne koy, listenin SONUNA kayıt ekle. Ayrıntı: ARAC_EKLEME.md",
+ "surum": 1,
+ "araclar": [
+  {"id": "klasik", "ad": "Klasik", "model": null, "fiyat": 0, "nadirlik": 0, "maksHiz": 148, "hizlanma": 1, "yolTutus": 1, "drift": 1, "agirlik": 1100, "dayaniklilik": 1, "nitro": 1, "fren": 1, "bot": true},
+  {"id": "taksi", "ad": "Taksi", "model": null, "fiyat": 500, "nadirlik": 1, "maksHiz": 148, "hizlanma": 1.02, "yolTutus": 0.98, "drift": 0.98, "agirlik": 1220, "dayaniklilik": 1.08, "nitro": 1, "fren": 0.97, "bot": true},
+  {"id": "tosba", "ad": "Tosba", "model": null, "fiyat": 700, "nadirlik": 1, "maksHiz": 144.3, "hizlanma": 1.07, "yolTutus": 1.04, "drift": 1.04, "agirlik": 900, "dayaniklilik": 0.92, "nitro": 1, "fren": 1.02, "bot": true},
+  {"id": "simit", "ad": "Simit Arabası", "model": null, "fiyat": 1100, "nadirlik": 2, "maksHiz": 145.04, "hizlanma": 1.03, "yolTutus": 1.03, "drift": 0.97, "agirlik": 980, "dayaniklilik": 0.96, "nitro": 1.08, "fren": 1.02, "bot": true},
+  {"id": "vapur", "ad": "Vapur", "model": null, "fiyat": 1700, "nadirlik": 2, "maksHiz": 154.66, "hizlanma": 0.95, "yolTutus": 0.97, "drift": 0.95, "agirlik": 1600, "dayaniklilik": 1.2, "nitro": 1.02, "fren": 0.92, "bot": true},
+  {"id": "roket", "ad": "Roket", "model": null, "fiyat": 3000, "nadirlik": 3, "maksHiz": 156.14, "hizlanma": 0.985, "yolTutus": 0.97, "drift": 0.96, "agirlik": 1000, "dayaniklilik": 0.88, "nitro": 1.06, "fren": 0.97, "bot": true},
+  {"id": "sedan", "ad": "Modifiye Sedan", "model": null, "fiyat": 600, "nadirlik": 1, "maksHiz": 150.96, "hizlanma": 1.02, "yolTutus": 0.98, "drift": 1.08, "agirlik": 1180, "dayaniklilik": 1, "nitro": 0.96, "fren": 0.98, "bot": true},
+  {"id": "dolmus", "ad": "Dolmuş", "model": null, "fiyat": 700, "nadirlik": 1, "maksHiz": 146.52, "hizlanma": 0.98, "yolTutus": 0.98, "drift": 0.96, "agirlik": 1450, "dayaniklilik": 1.15, "nitro": 1.04, "fren": 0.95, "bot": true},
+  {"id": "polis", "ad": "Polis Aracı", "model": null, "fiyat": 800, "nadirlik": 1, "maksHiz": 150.96, "hizlanma": 1.03, "yolTutus": 1, "drift": 0.97, "agirlik": 1300, "dayaniklilik": 1.06, "nitro": 0.96, "fren": 1.02, "bot": true},
+  {"id": "kurye", "ad": "Kurye Motoru", "model": null, "fiyat": 800, "nadirlik": 1, "maksHiz": 145.04, "hizlanma": 1.05, "yolTutus": 1.05, "drift": 1.05, "agirlik": 780, "dayaniklilik": 0.84, "nitro": 1.02, "fren": 1.05, "bot": true},
+  {"id": "cop", "ad": "Çöp Kamyonu", "model": null, "fiyat": 1200, "nadirlik": 2, "maksHiz": 145.78, "hizlanma": 0.92, "yolTutus": 1, "drift": 0.92, "agirlik": 2100, "dayaniklilik": 1.32, "nitro": 1.04, "fren": 0.9, "bot": true},
+  {"id": "caya", "ad": "Çay Arabası", "model": null, "fiyat": 1300, "nadirlik": 2, "maksHiz": 145.04, "hizlanma": 1.02, "yolTutus": 1.05, "drift": 1.05, "agirlik": 1000, "dayaniklilik": 0.95, "nitro": 1.1, "fren": 1, "bot": true},
+  {"id": "tekne", "ad": "Balık Ekmek Teknesi", "model": null, "fiyat": 1500, "nadirlik": 2, "maksHiz": 152.44, "hizlanma": 0.97, "yolTutus": 0.96, "drift": 1.12, "agirlik": 1350, "dayaniklilik": 1.04, "nitro": 1.02, "fren": 0.92, "bot": true},
+  {"id": "minibus", "ad": "Minibüs", "model": null, "fiyat": 700, "nadirlik": 1, "maksHiz": 145.78, "hizlanma": 0.97, "yolTutus": 1, "drift": 0.97, "agirlik": 1500, "dayaniklilik": 1.18, "nitro": 1.04, "fren": 0.95, "bot": true},
+  {"id": "traktor", "ad": "Modifiye Traktör", "model": null, "fiyat": 1400, "nadirlik": 2, "maksHiz": 142.82, "hizlanma": 1.06, "yolTutus": 1.02, "drift": 0.95, "agirlik": 1750, "dayaniklilik": 1.25, "nitro": 0.98, "fren": 1, "bot": true},
+  {"id": "dugun", "ad": "Düğün Arabası", "model": null, "fiyat": 2500, "nadirlik": 3, "maksHiz": 150.96, "hizlanma": 0.96, "yolTutus": 1.02, "drift": 1, "agirlik": 1500, "dayaniklilik": 1.1, "nitro": 1.02, "fren": 0.96, "bot": true},
+  {"id": "vorx", "ad": "VORX R4", "model": "model/vorx_r4.glb", "fiyat": 0, "nadirlik": 0, "maksHiz": 148, "hizlanma": 1, "yolTutus": 1, "drift": 1, "agirlik": 1100, "dayaniklilik": 1, "nitro": 1, "fren": 1, "bot": true, "lod": "model/vorx_lod.json", "egzoz": [[0.6, 0.3, 2.18]]}
+ ]
+}

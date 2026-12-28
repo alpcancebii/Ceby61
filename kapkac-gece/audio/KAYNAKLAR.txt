@@ -1,0 +1,32 @@
+KAPKAÇ | Ses kaynakları
+
+Numaralı kayıtların kaynağı Freesound HQ MP3 önizlemeleridir. Lisansları CC0 1.0 olarak kontrol edildi. https://creativecommons.org/publicdomain/zero/1.0/
+WAV dosyaları düzenlenmiş 44,1 kHz 16 bit mono kopyalardır. Kaynağa göre kırpma, ses seviyesi, hız, geçiş ve katmanlama uygulandı. Yapay zekâ ile üretilen katmanlar için CC0 iddiası yoktur. Her efektin kaynakları sounds.json içinde yer alır.
+
+349171  Car engine idle 2 by Iridiuss • https://freesound.org/people/Iridiuss/sounds/349171/
+370887  EngineSound2.wav by MrLindstrom • https://freesound.org/people/MrLindstrom/sounds/370887/
+678961  Car Go Fast! by Beetlemuse • https://freesound.org/people/Beetlemuse/sounds/678961/
+271337  Car peels off by therisingorder • https://freesound.org/people/therisingorder/sounds/271337/
+404333  Nitro Activation by strexet • https://freesound.org/people/strexet/sounds/404333/
+659544  Turbo Spooling and Blow Off.WAV by EwanPenman11 • https://freesound.org/people/EwanPenman11/sounds/659544/
+66586  car_horn-2x.mp3 by zerolagtime • https://freesound.org/people/zerolagtime/sounds/66586/
+332058  Collision by qubodup • https://freesound.org/people/qubodup/sounds/332058/
+587443  Scrap metal dropping / crashing by SamsterBirdies • https://freesound.org/people/SamsterBirdies/sounds/587443/
+449989  whoosh_long_mid.wav by DJT4NN3R • https://freesound.org/people/DJT4NN3R/sounds/449989/
+553248  City Street by NachtmahrTV • https://freesound.org/people/NachtmahrTV/sounds/553248/
+263786  Seagull single call by steaq • https://freesound.org/people/steaq/sounds/263786/
+480870  LAUNCH (Futuristic) by C3Sabertooth • https://freesound.org/people/C3Sabertooth/sounds/480870/
+karpuz  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
+simit  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
+171321  Fast Swoosh.wav by swidmark • https://freesound.org/people/swidmark/sounds/171321/
+tup  KAPKAÇ için yapay zekâ ile üretildi ve düzenlendi.
+784205  Cartoon Explosion (designed on cassette tape lol) by modusmogulus • https://freesound.org/people/modusmogulus/sounds/784205/
+398274  Electricity by FlashTrauma • https://freesound.org/people/FlashTrauma/sounds/398274/
+740198  Zapping - High Voltage Electricity Buzz Isolated by el_boss • https://freesound.org/people/el_boss/sounds/740198/
+434795  Race Countdown.wav by aditwayer • https://freesound.org/people/aditwayer/sounds/434795/
+368492  8-bit pickup sound by SamsterBirdies • https://freesound.org/people/SamsterBirdies/sounds/368492/
+464908  8bit Powerup by plasterbrain • https://freesound.org/people/plasterbrain/sounds/464908/
+656643  Game Reward by IENBA • https://freesound.org/people/IENBA/sounds/656643/
+528958  Level Up / Mission Complete by Beetlemuse • https://freesound.org/people/Beetlemuse/sounds/528958/
+467951  UI Button Click by benzix2 • https://freesound.org/people/benzix2/sounds/467951/
+887837  UI  Click 2 by CAT-FOX_ALEX • https://freesound.org/people/CAT-FOX_ALEX/sounds/887837/
