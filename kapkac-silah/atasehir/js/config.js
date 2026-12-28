@@ -1,12 +1,10 @@
 'use strict';
 // KAPKAÇ merkezi denge ayarları. Oyun hissini değiştirmek için yalnız burayı düzenle.
-const SURUM='ata-2912-0207';
+const SURUM='ata-2912-0217';
 const CFG={
   // simcade sürüş, SI birimleri (m, sn, m/sn). Gösterge = hız * 3.6
   surus:{ vites:[3.2,2.2,1.65,1.3,1.05,.87], devirK:171, kirmizi:7200, rolanti:950, vitesSn:.13, itme:3.95, cekis:9.4, surukleme:.00152, yuvarlanma:.25,
     tutus:{kuru:20.5,islak:15.5,drift:1.17,hava:0}, basinc:.0022, lastik:8.5, driftLastik:2.6, fren:15, donusDusuk:1.75, donusPay:1.13, direksiyon:[9,5.2], hizala:[1.15,.085],
-    // oyuncu sürüş desteği (botlara uygulanmaz): direksiyon doğrudan yön verir, bırakınca araç yola paralelleşir, sert virajda hız kendiliğinden yumuşar
-    destek:{ tutus:1.22, yan:7, aci:[.12,.5], kazan:6, sav:.34, kayip:.4, bakis:[.12,.9], yavas:11, driftAci:.42, duvar:.34, surtme:5.5 },
     kaymaSinir:.52, zorlama:.085, driftKayip:.034, duvar:.55, surtme:10.5, yakala:[.0016,.14], nitro:[6.4,.26], nitroTavan:[60,.3] },
   drift:{ sure:[.5,1.2,2,3,4],                             // seviye eşikleri (virajda saniye)
     turbo:[.6,1,1.5,2,2.7], guc:[7,9,11,13,15],            // turbo süresi ve ek hız
