@@ -3,7 +3,7 @@
 // Bütün sistemler (araç, bot, online, bina, silah, kamera, harita) aynı (s, x, y) koordinatını kullanır:
 //   s: yol boyunca metre, x: orta çizgiden sağa metre, y: asfalttan yukarı metre.
 // Catmull-Rom (centripetal) çözümü three.js CatmullRomCurve3 dosyasından uyarlandı (MIT, bkz. lisans/).
-const PIST_V=8; // 8: on silah; 7: sekiz güç (silah.js yerine guc.js); 5: kesintisiz trafik ve katı trafik çarpışması; online'da farklı pist sürümleri birbirine bağlanmasın
+const PIST_V=10; // 10: sürüş desteği; 9: takla ve güçlü silahlar, ulti yok; 8: on silah; 7: sekiz güç (silah.js yerine guc.js); 5: kesintisiz trafik ve katı trafik çarpışması; online'da farklı pist sürümleri birbirine bağlanmasın
 // bölüm: [uzunluk m, dönüş derecesi (+ sağ), yükseklik m (bölüm sonunda), yarım genişlik]
 const PIST_BOLUM=[
  // 0-350 Caddebostan sahil
