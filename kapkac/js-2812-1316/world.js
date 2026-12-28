@@ -18,7 +18,7 @@ const SEMT_LEN=650, GUNES=.62; // güneşin dünya yönü: denizin üstü
 const mixv=(a,b,t)=>Array.isArray(a)?a.map((x,i)=>lerp(x,b[i],t)):lerp(a,b,t);
 const dirOf=(az,el)=>[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];
 function envAt(dist,t){ const Y=typeof K!=='undefined'&&K.on&&K.view==='yaris', L=Y?HAVA[TRK[K.trk].h]:HAVA.dis, md=Y?Math.max(0,dist-K.base):dist, k=md/(Y?(K.len>4000&&K.MD.race?K.len/4.7:560):1100), i=Math.floor(k), f=smooth(.45,1,k-i), q=j=>MOODS[MD[Y?L[Math.min(j,L.length-1)]:L[j%L.length]]]; const a=q(i), b=q(i+1); const E={}; for(const q in a) if(q!=='n') E[q]=mixv(a[q],b[q],f);
-  E.sun=dirOf(GUNES+E.az,E.el); E.sunV=dirOf(GUNES+E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.pl=new Float32Array(12); E.pc=new Float32Array(9); E.bloom=lerp(.28,.55,E.night); const sh=TR.deniz(dist+40); E.fogD*=lerp(.85,.5,sh); { const p=TR.nokta(dist,0,0); E.deniz=TR.kiyiUzak(p[0],p[2])>-430?1:0; } return E; }
+  E.sun=dirOf(GUNES+E.az,E.el); E.sunV=dirOf(GUNES+E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.pl=new Float32Array(12); E.pc=new Float32Array(9); E.bloom=lerp(.28,.55,E.night); const sh=TR.deniz(dist+40); E.fogD*=lerp(.85,.5,sh); { const p=TR.nokta(dist,0,0); E.deniz=TR.kiyiUzak(p[0],p[2])>-760?1:0; } return E; }
 const hash=n=>{ const x=Math.sin(n*127.1)*43758.5453; return x-Math.floor(x); };
 
 // ---- parçacıklar

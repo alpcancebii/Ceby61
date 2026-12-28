@@ -30,23 +30,26 @@ uniform vec3 uSun,uSunCol,uSunV,uZen,uHor,uGlow,uGnd,uFog,uCam; uniform vec2 uYo
 uniform vec4 uPL[3]; uniform vec3 uPC[3]; uniform sampler2D uNoise;
 vec3 skyBase(vec3 d){ float h=max(d.y,0.); vec3 c=mix(uHor,uZen,1.-exp(-h*3.2)); float s=max(dot(d,uSunV),0.);
   return c+uGlow*(pow(s,5.)*.35+pow(s,28.)*.55+pow(s,300.)*1.2); }
-vec3 envRefl(vec3 d,float r){
+float gYum=0.; // hazır PBR araçta sert pencere deseni yerine yumuşak yansıma
+vec3 envRefl(vec3 d,float r){ r=max(r,gYum);
   vec3 dd=normalize(vec3(d.x,abs(d.y)*.9+.04,d.z)); vec3 c=mix(uHor,uZen,1.-exp(-dd.y*3.2)); float s=max(dot(dd,uSunV),0.);
   c+=uGlow*(pow(s,mix(14.,4.,r))*.6+pow(s,mix(240.,20.,r))*mix(2.2,.2,r));
   float dx=dd.x*uYon.y+dd.z*uYon.x; float sl=dd.y/(abs(dx)+.06); float can=uKan*smoothstep(1.9+r,1.2-r*.6,sl)*smoothstep(.05,.35,abs(dx));
-  vec3 wall=uGnd*1.3+uHor*.16; float w=step(.45,fract(sl*3.))*step(.4,fract(dd.z*5.)); wall+=vec3(1.,.62,.28)*uNight*w*(1.-r)*1.2;
+  vec3 wall=uGnd*1.3+uHor*.16; float w=step(.45,fract(sl*3.))*step(.4,fract(dd.z*5.)); wall+=vec3(1.,.62,.28)*uNight*w*(1.-r)*1.2*step(gYum,.1);
   c=mix(c,wall,can*.85); c=mix(c,vec3(1.,.8,.55)*1.1,uPas*.8); return mix(c,uGnd,smoothstep(.05,-.25,d.y)*.75); }
 vec3 fogIt(vec3 c,vec3 wp,out float f){ vec3 v=wp-uCam; float D=length(v); v/=D; f=1.-exp(-pow(D*uFogD,1.55)); f=min(f,1.);
   float s=max(dot(v,uSunV),0.); return mix(c,uFog+uGlow*(pow(s,6.)*.32+pow(s,40.)*.3),f); }`;
 const GL_LIGHT = `
-uniform highp sampler2DShadow uSh; uniform mat4 uSVP; uniform float uShOn;
-const float uShine=24.; float shadow(vec3 wp,vec3 n){ vec4 q=uSVP*vec4(wp+n*.07,1.); vec3 p=q.xyz*.5+.5; if(uShOn<.5||p.x<.005||p.x>.995||p.y<.005||p.y>.995||p.z>1.) return 1.;
-  p.z-=.0009; float a=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)*6.283; vec2 r=vec2(cos(a),sin(a))*${'uShT'}; vec2 q2=vec2(-r.y,r.x); float s=0.; if(dot(wp-uCam,wp-uCam)>800.){ s=(texture(uSh,p+vec3(r*.6,0))+texture(uSh,p-vec3(r*.6,0)))*.5; return mix(s,1.,smoothstep(.42,.5,max(abs(p.x-.5),abs(p.y-.5)))); }
+uniform highp sampler2DShadow uSh,uSh2; uniform mat4 uSVP,uSVP2; uniform float uShOn,uShT2;
+// uzak gölge: 150 m yarıçaplı ikinci harita. Yakın haritanın kenarında devralır, böylece gölgeler yolda sonradan belirmez.
+float golgeUzak(vec3 wp){ vec3 p=(uSVP2*vec4(wp,1.)).xyz*.5+.5; if(p.x<.004||p.x>.996||p.y<.004||p.y>.996||p.z>1.) return 1.; p.z-=.0016; float a=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)*6.283; vec2 r=vec2(cos(a),sin(a))*uShT2; float s=(texture(uSh2,p+vec3(r,0))+texture(uSh2,p-vec3(r,0)))*.5; return mix(s,1.,smoothstep(.3,.5,max(abs(p.x-.5),abs(p.y-.5)))); }
+const float uShine=24.; float shadow(vec3 wp,vec3 n){ if(uShOn<.5) return 1.; vec4 q=uSVP*vec4(wp+n*.07,1.); vec3 p=q.xyz*.5+.5; float ek=smoothstep(.36,.49,max(abs(p.x-.5),abs(p.y-.5))), uz=1.; if(ek>0.) uz=golgeUzak(wp+n*.9); if(ek>=1.||p.z>1.) return uz;
+  p.z-=.0009; float a=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)*6.283; vec2 r=vec2(cos(a),sin(a))*${'uShT'}; vec2 q2=vec2(-r.y,r.x); float s=0.; if(dot(wp-uCam,wp-uCam)>800.){ s=(texture(uSh,p+vec3(r*.6,0))+texture(uSh,p-vec3(r*.6,0)))*.5; return mix(s,uz,ek); }
   s+=texture(uSh,p+vec3(r*.5,0)); s+=texture(uSh,p-vec3(r*1.1,0)); s+=texture(uSh,p+vec3(q2*.8,0)); s+=texture(uSh,p-vec3(q2*1.4,0)); s+=texture(uSh,p+vec3((r+q2)*1.1,0)); s+=texture(uSh,p-vec3((r-q2)*.9,0));
-  s/=6.; return mix(s,1.,smoothstep(.42,.5,max(abs(p.x-.5),abs(p.y-.5)))); }
+  s/=6.; return mix(s,uz,ek); }
 vec3 spot(vec3 L,vec3 col,float rad,vec3 n,vec3 v,vec3 alb,float rough,float spec){ float d=length(L); if(d>rad) return vec3(0.); L/=d; float at=pow(1.-d/rad,2.);
   float nl=max(dot(n,L),0.); vec3 h=normalize(L+v); float e=mix(220.,6.,rough); spec*=mix(1.,.15,smoothstep(.45,.72,rough)); return col*at*(alb*nl+spec*nl*pow(max(dot(n,h),0.),e)*(e+2.)*.06); }
-vec3 lamps(vec3 wp,vec3 n,vec3 v,vec3 alb,float rough,float spec){ vec3 c=vec3(0.); if(uLamp>.01) for(int i=0;i<6;i++) c+=spot(uLm[i].xyz-wp,vec3(1.,.62,.3)*5.*uLamp,uLm[i].w,n,v,alb,rough,spec);
+vec3 lamps(vec3 wp,vec3 n,vec3 v,vec3 alb,float rough,float spec){ vec3 c=vec3(0.); if(uLamp>.01) for(int i=0;i<6;i++) if(uLm[i].w>0.) c+=spot(uLm[i].xyz-wp,vec3(1.,.62,.3)*5.*uLamp*uLm[i].w,15.5,n,v,alb,rough,spec);
   for(int i=0;i<3;i++) if(uPL[i].w>0.) c+=spot(uPL[i].xyz-wp,uPC[i],uPL[i].w,n,v,alb,rough,spec); return c; }
 vec3 shade(vec3 alb,float rough,float metal,float coat,vec3 n,vec3 wp,vec3 v,float ao,float sh){
   float nl=max(dot(n,uSun),0.); sh*=smoothstep(0.,.16,nl); float nv=max(dot(n,v),.02); vec3 h=normalize(uSun+v); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
@@ -62,7 +65,7 @@ vec3 shade(vec3 alb,float rough,float metal,float coat,vec3 n,vec3 wp,vec3 v,flo
 const H = '#version 300 es\nprecision highp float; precision highp int;\n';
 const VS_INST = `layout(location=0) in vec3 aP; layout(location=1) in vec2 aUV; layout(location=2) in vec3 aN; layout(location=3) in float aAO;
 layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 iT; layout(location=8) in vec4 iP;
-layout(location=12) in float iH; out float vH;
+layout(location=12) in float iH; out float vH,vS2;
 uniform mat4 uVP; uniform vec3 uLo,uHi; uniform float uMir; out vec2 vUV; out vec3 vW,vN,vL; out float vAO; out vec4 vT,vP;
 #ifdef CHAR
 layout(location=9) in uint aMap; layout(location=10) in vec4 iA; layout(location=11) in vec4 iB; uniform highp usampler2D uAn; uniform int uNV;
@@ -78,13 +81,19 @@ void main(){ vec3 p,n; body(p,n); vec4 q=vec4(p,1.); vL=p; vW=vec3(dot(i0,q),dot
 #else
   gl_Position=uVP*vec4(vW.x,uMir<0.?2.*iH-vW.y:vW.y,vW.z,1.);
 #endif
- vH=iH; }`;
-const FS_MODEL = `in vec2 vUV; in vec3 vW,vN,vL; in float vAO,vH; in vec4 vT,vP; uniform sampler2D uTex; uniform vec4 uMat; uniform vec4 uMat2; uniform float uMir; out vec4 o;
-uniform float uShT; ${GL_ENV}${GL_LIGHT}
+ vH=iH; vS2=0.;
+#ifdef CHAR
+ vS2=iB.w;
+#endif
+}`;
+const FS_MODEL = `in vec2 vUV; in vec3 vW,vN,vL; in float vAO,vH,vS2; in vec4 vT,vP; uniform sampler2D uTex; uniform vec4 uMat; uniform vec4 uMat2; uniform float uMir; out vec4 o;
+uniform float uShT; uniform sampler2D uNt,uMr; uniform vec4 uMat3; uniform vec3 uBc; ${GL_ENV}${GL_LIGHT}
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 void main(){ gH=vW.y-vH; if(uMir<0.&&gH<.0) discard;
 #ifndef CHAR
   if(vT.a<.999){ float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(vT.a>=0.?dn>=vT.a:dn<-vT.a) discard; } // LOD geçişi: iki model aynı pikseli paylaşmaz
+#else
+  if(vS2>.001&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=1.-vS2) discard;
 #endif
 
   vec4 t=texture(uTex,vUV); vec3 alb=t.rgb; vec3 n=normalize(vN); vec3 v=normalize(uCam-vW); float rough=uMat.x,metal=uMat.y,coat=uMat.z,ao=vAO; vec3 em=vec3(0.);
@@ -99,9 +108,16 @@ void main(){ gH=vW.y-vH; if(uMir<0.&&gH<.0) discard;
   vec3 tt=mix(vP.rgb,vT.rgb,shirt); float on=mix(vP.a,vT.a,shirt)*cloth; alb=mix(alb,tt*(.35+L*2.4),min(on,1.)); if(vT.a>1.5){ alb=vT.rgb*(.35+L*1.5); metal=.95; rough=.24; }
   float skin=smoothstep(.2,.35,sat)*step(cs.b,cs.r)*step(vT.a,1.5); rough=mix(rough,.48,skin); em+=alb*skin*uGlow*pow(1.-max(dot(n,v),0.),2.)*.12;
 #else
-  alb*=vT.rgb;
-  if(vP.w>.5){ if(vP.w<1.5){ metal=.75; rough=.3; } else { coat=0.; rough=.72; } } // boya: 1 metalik, 2 mat
-  if(uMat2.x==1.){ // araç: cam ve lastik
+  if(uMat2.x!=7.) alb*=vT.rgb;
+  if(vP.w>.5&&uMat2.x!=7.){ if(vP.w<1.5){ metal=.75; rough=.3; } else { coat=0.; rough=.72; } } // boya: 1 metalik, 2 mat
+  if(uMat2.x==7.){ // GLB araç: normal, pürüz ve metal dokudan; boya maskesi aynı dokunun kırmızı kanalında
+    vec3 q=texture(uMr,vUV).rgb, b0=t.rgb*uBc; rough=clamp(q.g,.12,1.); metal=q.b; float mk=uMat3.w>0.?0.:q.r, hi=max(b0.r,max(b0.g,b0.b)),lo=min(b0.r,min(b0.g,b0.b)); cs=sqrt(b0);
+    if(vP.y<.5) alb=b0*vT.rgb; else if(uMat3.w>0.){ float j=smoothstep(.87,.83,length(vL.yz)/uMat3.w); alb=mix(b0,vT.rgb*(.1+lum(cs)*.75),j); metal=mix(metal,.8,j); rough=mix(rough,.32,j); }
+    else alb=mix(b0,uMat3.x>0.?vT.rgb*clamp((hi-lo)/uMat3.x,.02,1.35)+lo*.22:vT.rgb*clamp(hi/-uMat3.x,.02,1.3),mk);
+    if(vP.w>1.5){ rough=mix(rough,.68,mk); metal*=1.-mk*.7; } else if(vP.w>.5){ rough=mix(rough,.3,mk); metal=mix(metal,1.,mk); alb*=1.+mk*.35; }
+    if(uMat2.z>.5){ vec3 m=texture(uNt,vUV).xyz*2.-1., dx=dFdx(vW),dy=dFdy(vW); vec2 ux=dFdx(vUV),uy=dFdy(vUV); vec3 p1=cross(dy,n),p2=cross(n,dx),tg=p1*ux.x+p2*uy.x,bt=p1*ux.y+p2*uy.y; float mm=max(dot(tg,tg),dot(bt,bt)); if(mm>1e-20){ float iv=inversesqrt(mm); n=normalize(uMir*iv*(tg*m.x-bt*m.y)+n*m.z); } }
+    coat=max(coat,mk*(vP.w>1.5?0.:.9)); gYum=.3; if(uMat3.w<=0.){ float gc=smoothstep(.12,.45,uNight), kr=smoothstep(.3,.5,cs.r-max(cs.g,cs.b))*step(uMat3.y,vL.z)*(1.-mk); em+=b0*kr*(mix(.4,1.5,gc)+vP.x*6.)+vec3(2.2,.12,.05)*kr*vP.x; float ff=smoothstep(.72,.9,min(cs.r,min(cs.g,cs.b)))*step(vL.z,-uMat3.y)*(1.-mk); em+=b0*ff*mix(.12,5.,gc); }
+  } else if(uMat2.x==1.){ // araç: cam ve lastik
     float gl=(1.-smoothstep(.35,.6,sat))*step(cs.r,cs.b+.02)*smoothstep(.12,.25,L)*(1.-smoothstep(.55,.7,L)); float ty=(1.-smoothstep(.16,.26,L)); rough=mix(rough,.08,gl); alb*=mix(1.,.35,gl); coat=mix(coat,1.,gl); coat*=1.-ty; rough=mix(rough,.75,ty);
   } else if(uMat2.x==2.){ // bina: pencere ışıkları
     float w=(1.-smoothstep(.3,.45,sat))*smoothstep(-.02,.05,cs.b-cs.r*.93)*smoothstep(.2,.32,L)*(1.-smoothstep(.72,.85,L)); vec2 c=floor(vec2(vL.z*.115,vL.y*.0585)); float r=fract(sin(dot(c,vec2(12.98,78.23))+vP.y*37.)*43758.5);
@@ -174,15 +190,15 @@ void main(){ vec3 V=uCam-vW; float D=length(V); V/=D; vec2 p=vW.xz; float t=uT; 
 // ---- LOD 3: açılışta 8 yönden çekilen uzak resim modeller (bina, ağaç). Renk + normal saklanır, ışığı ve sisi canlı hesaplanır.
 const VS_CEK = `layout(location=0) in vec3 aP; layout(location=1) in vec2 aUV; layout(location=2) in vec3 aN; layout(location=3) in float aAO; uniform vec3 uLo,uHi; uniform vec4 uC; out vec2 vUV; out vec3 vN; out float vAO; void main(){ vec3 p=uLo+(aP*.5+.5)*(uHi-uLo); float c=uC.x,s=uC.y; vUV=aUV; vN=aN; vAO=aAO; gl_Position=vec4((p.x*c-p.z*s)/uC.z,(p.y-uLo.y)/uC.w*2.-1.,-(p.x*s+p.z*c)/(uC.z*1.05),1.); }`;
 const FS_CEK = `in vec2 vUV; in vec3 vN; in float vAO; uniform sampler2D uTex; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; void main(){ vec3 c=texture(uTex,vUV).rgb; o0=vec4(sqrt(c),1.); o1=vec4(normalize(vN)*.5+.5,vAO); }`;
-const VS_IMP = `layout(location=0) in vec2 aQ; layout(location=1) in vec4 i0; layout(location=2) in vec4 i1; layout(location=3) in vec4 i2; layout(location=4) in vec2 i3; uniform mat4 uVP; uniform vec3 uCam; out vec2 vA,vB; out float vM,vF; out vec3 vW,vL; out vec4 vT; out vec2 vY; flat out float vR;
+const VS_IMP = `layout(location=0) in vec2 aQ; layout(location=1) in vec4 i0; layout(location=2) in vec4 i1; layout(location=3) in vec4 i2; layout(location=4) in vec2 i3; uniform mat4 uVP; uniform vec3 uCam; out vec2 vA,vB; out float vM,vF; out vec3 vW,vL; out vec4 vT; out vec2 vY; flat out float vR,vG;
 void main(){ vec2 d=uCam.xz-i0.xz; d/=max(length(d),.001); float c=cos(i0.w),s=sin(i0.w); vec2 dl=vec2(d.x*c-d.y*s,d.x*s+d.y*c); float a=atan(dl.x,dl.y)/6.2831853*8.; a=a<0.?a+8.:a; float f=floor(a); vM=smoothstep(.25,.75,a-f); vec2 q=vec2(aQ.x*.5+.5,aQ.y); vec2 u=vec2(.03+q.x*.94,.015+q.y*.97); vA=vec2((mod(f,8.)+u.x)/8.,(i1.z+u.y)/8.); vB=vec2((mod(f+1.,8.)+u.x)/8.,vA.y);
-  vW=i0.xyz+vec3(d.y,0.,-d.x)*aQ.x*i1.x+vec3(0.,aQ.y*i1.y,0.); vL=vec3(aQ.x*i1.x,aQ.y,i1.y); vF=i1.w; vT=i2; vY=vec2(c,s); vR=i1.z; gl_Position=uVP*vec4(vW,1.); vL.z=i3.x; }`;
-const FS_IMP = `in vec2 vA,vB; in float vM,vF; in vec3 vW,vL; in vec4 vT; in vec2 vY; flat in float vR; uniform sampler2D uIc,uIn; uniform float uBin; out vec4 o; uniform float uShT; ${GL_ENV}${GL_LIGHT}
+  vW=i0.xyz+vec3(d.y,0.,-d.x)*aQ.x*i1.x+vec3(0.,aQ.y*i1.y,0.); vL=vec3(aQ.x*i1.x,aQ.y,i1.y); vF=i1.w; vT=i2; vY=vec2(c,s); vR=i1.z; vG=i1.x; gl_Position=uVP*vec4(vW,1.); vL.z=i3.x; }`;
+const FS_IMP = `in vec2 vA,vB; in float vM,vF; in vec3 vW,vL; in vec4 vT; in vec2 vY; flat in float vR,vG; uniform sampler2D uIc,uIn; uniform float uBin; out vec4 o; uniform float uShT; ${GL_ENV}${GL_LIGHT}
 void main(){ float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(vF<.999&&(vF>=0.?dn>=vF:dn<-vF)) discard; vec4 t=mix(texture(uIc,vA),texture(uIc,vB),vM); if(t.a<.45) discard; vec4 m=mix(texture(uIn,vA),texture(uIn,vB),vM); vec3 cs=t.rgb/t.a; m/=t.a; vec3 alb=cs*cs*vT.rgb; vec3 l=m.xyz*2.-1.; vec3 n=normalize(vec3(l.x*vY.x+l.z*vY.y,l.y,-l.x*vY.y+l.z*vY.x)); vec3 v=normalize(uCam-vW); gH=vL.y*vL.z; vec3 em=vec3(0.); float rough=.8;
   float mx=max(cs.r,max(cs.g,cs.b)),mn=min(cs.r,min(cs.g,cs.b)),sat=(mx-mn)/(mx+.001),L=dot(cs,vec3(.3,.59,.11));
   if(vR<uBin){ float w=(1.-smoothstep(.3,.45,sat))*smoothstep(-.02,.05,cs.b-cs.r*.93)*smoothstep(.2,.32,L)*(1.-smoothstep(.72,.85,L)); vec2 c=floor(vec2(vL.x*.62,gH*.31)); float r=fract(sin(dot(c,vec2(12.98,78.23))+vT.a*37.)*43758.5); alb*=mix(1.,.6,w); em+=w*step(.42,r)*mix(vec3(1.,.55,.2),vec3(1.,.8,.55),fract(r*7.))*uNight*(1.1+r); em+=alb*smoothstep(5.,3.8,gH)*vec3(1.,.72,.45)*uNight*1.1; }
   else if(vR<uBin+1.) em+=alb*vec3(1.1,1.,.3)*uGlow*pow(max(dot(-v,uSunV),0.),3.)*.35*m.a;
-  vec3 c=shade(alb,rough,0.,0.,n,vW,v,m.a*mix(.45,1.,smoothstep(-.1,.5,gH)),1.)+em; float f; c=fogIt(c,vW,f); o=vec4(min(c,vec3(60.)),f*.6); }`;
+  vec3 c=shade(alb,rough,0.,0.,n,vW,v,m.a*mix(.45,1.,smoothstep(-.1,.5,gH)),golgeUzak(vW+uSun*vG*1.15))+em; float f; c=fogIt(c,vW,f); o=vec4(min(c,vec3(60.)),f*.6); }`;
 const VS_FULL = `out vec2 vQ; void main(){ vQ=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(vQ*2.-1.,1.,1.); }`;
 const FS_SKY = `in vec2 vQ; uniform mat4 uInv; uniform float uMir; uniform sampler2D uLine; uniform float uStar; out vec4 o; ${GL_ENV}
 void main(){ vec4 p=uInv*vec4(vQ*2.-1.,1.,1.); vec3 d=normalize(p.xyz/p.w-uCam); if(uMir<0.) d.y=-d.y; d.y+=.012; d=normalize(d); vec3 c=skyBase(d); float s=max(dot(d,uSunV),0.);
@@ -237,11 +253,12 @@ R.init = function(canvas){
   P.shM=program('#define SHADOW\n'+VS_INST,'void main(){}'); P.shC=program('#define SHADOW\n#define CHAR\n'+VS_INST,'void main(){}');
   P.gnd=program(VS_GND,FS_GND); P.su=program(VS_SU,FS_SU); P.imp=program(VS_IMP,FS_IMP); P.sky=program(VS_FULL,FS_SKY); P.part=program(VS_PART,FS_PART); P.down=program(VS_FULL,FS_DOWN); P.up=program(VS_FULL,FS_UP); P.ray=program(VS_FULL,FS_RAY); P.post=program(VS_FULL,FS_POST);
   R.vao0=gl.createVertexArray(); buildParticles(); buildSu(); R.white=canvasTex(4,4,g=>{g.fillStyle='#fff';g.fillRect(0,0,4,4);});
-  R.mkShadow(R.sade?1024:2048);
+  R.mkShadow(R.sade?1024:2048); R.sh2=golgeHarita(1024);
 };
-R.mkShadow = function(s){ if(R.sh){ gl.deleteTexture(R.sh.t); gl.deleteFramebuffer(R.sh.fb); } const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,s,s);
+R.mkShadow = function(s){ if(R.sh){ gl.deleteTexture(R.sh.t); gl.deleteFramebuffer(R.sh.fb); } R.sh=golgeHarita(s); };
+function golgeHarita(s){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,s,s);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
-  const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); R.sh={t,fb,s}; };
+  const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); return {t,fb,s}; }
 R.resize = function(){
   const dpr=Math.min(window.devicePixelRatio||1,R.ultra?2.2:1.8)*R.scale, w=Math.max(8,Math.round(R.canvas.clientWidth*dpr)), h=Math.max(8,Math.round(R.canvas.clientHeight*dpr)); const key=w+'x'+h+'q'+R.q; if(key===R.key) return; R.key=key; R.canvas.width=w; R.canvas.height=h; R.w=w; R.h=h;
   for(const k of ['ms','scene','ref','ray']) { freeRT(R[k]); R[k]=null; } (R.bl||[]).forEach(freeRT); (R.bu||[]).forEach(freeRT);
@@ -256,21 +273,31 @@ R.resize = function(){
 // ---- meshler
 function attr(loc,n,type,norm,stride,off,div){ gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,n,type,norm,stride,off); if(div) gl.vertexAttribDivisor(loc,1); }
 function vbuf(data){ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW); return b; }
-function instAttrs(char){ const st=char?116:84; for(let i=0;i<5;i++) attr(4+i,4,gl.FLOAT,false,st,i*16,1); if(char){ attr(10,4,gl.FLOAT,false,st,80,1); attr(11,4,gl.FLOAT,false,st,96,1); } attr(12,1,gl.FLOAT,false,st,char?112:80,1); }
-function mkVAO(m,idx){ const vao=gl.createVertexArray(); gl.bindVertexArray(vao); m.attrs(); const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW); return vao; }
-R.addMesh = function(name,{pos,uv,uvF,nrm,idx,lidx,uidx,kidx,lo,hi},mat){ // mat: {tex, r,m,c,b, kind, two, shadow, refl}
-  const pb=vbuf(pos),ub=vbuf(uv),nb=vbuf(nrm); const m={lo,hi,mat,name}; m.attrs=()=>{ gl.bindBuffer(gl.ARRAY_BUFFER,pb); attr(0,3,gl.SHORT,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,ub); uvF?attr(1,2,gl.FLOAT,false,0,0):attr(1,2,gl.UNSIGNED_SHORT,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,nb); attr(2,3,gl.BYTE,true,4,0); attr(3,1,gl.UNSIGNED_BYTE,true,4,3); };
+function instAttrs(char,of=0){ const st=char?116:84; for(let i=0;i<5;i++) attr(4+i,4,gl.FLOAT,false,st,of+i*16,1); if(char){ attr(10,4,gl.FLOAT,false,st,of+80,1); attr(11,4,gl.FLOAT,false,st,of+96,1); } attr(12,1,gl.FLOAT,false,st,of+(char?112:80),1); }
+function mkVAO(m,idx){ const vao=gl.createVertexArray(); gl.bindVertexArray(vao); m.attrs(); const ib=gl.createBuffer(); (m.sil=m.sil||[]).push(vao,ib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW); return vao; }
+// sade sürümü olmayan ağır parçalara (300+ üçgen) açılışta sade üçgen listesi çıkarılır; köşe verisi ortaktır
+function otoLod(pos,uv,nrm,lo,hi,idx,h){ const n=pos.length/3, g=new Map(), r=new Uint32Array(n), P=new Float32Array(pos.length), D=new DataView(nrm.buffer,nrm.byteOffset); for(let i=0;i<pos.length;i++){ const c=i%3; P[i]=lo[c]+(pos[i]/32767*.5+.5)*(hi[c]-lo[c]); } const q=(i,c)=>Math.round(P[i*3+c]/h); for(let i=0;i<n;i++){ let e=0,b=0; for(let c=0;c<3;c++){ const v=D.getInt8(i*4+c); if(Math.abs(v)>b){ b=Math.abs(v); e=c*2+(v>0?1:0); } } const k=q(i,0)+','+q(i,1)+','+q(i,2)+','+e+','+(uv[i*2]*32|0)+','+(uv[i*2+1]*32|0), o=g.get(k); if(o===undefined){ g.set(k,i); r[i]=i; } else r[i]=o; } const o=[], a=(i,j)=>q(i,0)===q(j,0)&&q(i,1)===q(j,1)&&q(i,2)===q(j,2); for(let i=0;i<idx.length;i+=3){ const x=r[idx[i]],y=r[idx[i+1]],z=r[idx[i+2]]; if(x!==y&&y!==z&&x!==z&&!a(x,y)&&!a(y,z)&&!a(x,z)) o.push(x,y,z); } return o.length>12&&o.length<idx.length*.8?Uint16Array.from(o):null; }
+R.addMesh = function(name,{pos,uv,uvF,nrm,idx,lidx,uidx,kidx,lo,hi},mat){ if(!lidx&&uvF&&idx.length>900&&nrm.length===pos.length/3*4&&pos instanceof Int16Array){ const b=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]); lidx=otoLod(pos,uv,nrm,lo,hi,idx,b/46); uidx=uidx||otoLod(pos,uv,nrm,lo,hi,idx,b/(b<3?13:20)); if(!lidx&&uidx) lidx=uidx; } // mat: {tex, r,m,c,b, kind, two, shadow, refl}
+  const pb=vbuf(pos),ub=vbuf(uv),nb=vbuf(nrm); const m={lo,hi,mat,name,bf:[pb,ub,nb]}; m.attrs=()=>{ gl.bindBuffer(gl.ARRAY_BUFFER,pb); attr(0,3,gl.SHORT,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,ub); uvF?attr(1,2,gl.FLOAT,false,0,0):attr(1,2,gl.UNSIGNED_SHORT,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,nb); attr(2,3,gl.BYTE,true,4,0); attr(3,1,gl.UNSIGNED_BYTE,true,4,3); };
   const mk=(ix,key)=>{ const b={m,n:ix.length,arr:new Float32Array(21*16),cnt:0,st:21,buf:gl.createBuffer()}; b.vao=mkVAO(m,ix); gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); instAttrs(false); gl.bindVertexArray(null); R.batches[key]=b; return b; };
   m.near=mk(idx,name); m.far=lidx?mk(lidx,name+'~'):m.near; if(uidx) m.uzak=mk(uidx,name+'~~'); if(kidx) m.kaba=mk(kidx,name+'~k'); /* kaba: yalnız gölge ve yansıma */ R.mesh[name]=m; };
+// önbellekten çıkan aracın bütün tamponlarını bırakır
+R.silMesh = function(name){ const m=R.mesh[name]; if(!m) return; for(const b of new Set([m.near,m.far,m.uzak,m.kaba])) if(b) gl.deleteBuffer(b.buf); if(m.gg) gl.deleteBuffer(m.gg.buf); (m.sil||[]).forEach((x,i)=>i%2?gl.deleteBuffer(x):gl.deleteVertexArray(x)); m.bf.forEach(x=>gl.deleteBuffer(x)); for(const e of ['','~','~~','~k']) delete R.batches[name+e]; delete R.mesh[name]; };
 R.addChar = function(name,{uv,idx,lidx,map,hgt,lo,hi,frames,nv,data},mat){
   const t=gl.createTexture(), h=Math.ceil(frames*nv/2048); const px=new Uint16Array(2048*h*4); px.set(data); gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16UI,2048,h,0,gl.RGBA_INTEGER,gl.UNSIGNED_SHORT,px); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   const ub=vbuf(uv),mb=vbuf(map),hb=vbuf(hgt); const m={lo,hi,mat,name,nv,an:t}; m.attrs=()=>{ gl.bindBuffer(gl.ARRAY_BUFFER,ub); attr(1,2,gl.UNSIGNED_SHORT,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,hb); attr(3,1,gl.UNSIGNED_BYTE,true,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,mb); gl.enableVertexAttribArray(9); gl.vertexAttribIPointer(9,1,gl.UNSIGNED_SHORT,0,0); };
-  const mk=(ix,key)=>{ const b={m,n:ix.length,arr:new Float32Array(29*8),cnt:0,st:29,buf:gl.createBuffer(),char:true}; b.vao=mkVAO(m,ix); gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); instAttrs(true); gl.bindVertexArray(null); R.batches[key]=b; return b; }; m.near=mk(idx,name); m.far=mk(lidx,name+'~'); R.mesh[name]=m; };
-R.s0=0; R.begin = function(){ R.s0=typeof E!=='undefined'&&E&&E.scroll||0; for(const k in R.batches) R.batches[k].cnt=0; R.decals.length=0; R.glows.length=0; IMP.n=0; };
+  const mk=(ix,key)=>{ const b={m,n:ix.length,arr:new Float32Array(29*8),cnt:0,st:29,buf:gl.createBuffer(),char:true}; b.vao=mkVAO(m,ix); gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); instAttrs(true); gl.bindVertexArray(null); R.batches[key]=b; return b; }; m.near=mk(idx,name); m.far=mk(lidx,name+'~');
+  { const n=uv.length/2, P=new Float32Array(n*3), b=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]), g=new Map(), r=new Uint32Array(n), o=[], h=b/24; for(let i=0;i<n;i++){ for(let c=0;c<3;c++) P[i*3+c]=lo[c]+data[map[i]*4+c]/65535*(hi[c]-lo[c]); const k=Math.round(P[i*3]/h)+','+Math.round(P[i*3+1]/h)+','+Math.round(P[i*3+2]/h), q=g.get(k); if(q===undefined){ g.set(k,i); r[i]=i; } else r[i]=q; } for(let i=0;i<lidx.length;i+=3){ const x=r[lidx[i]],y=r[lidx[i+1]],z=r[lidx[i+2]]; if(x!==y&&y!==z&&x!==z) o.push(x,y,z); } if(o.length>150&&o.length<lidx.length*.75) m.uzak=mk(Uint16Array.from(o),name+'~~'); } /* 50 m ötesindeki yayalar */ R.mesh[name]=m; };
+R.s0=0; R.soluk=1; R.lb=0; R.begin = function(){ R.s0=typeof E!=='undefined'&&E&&E.scroll||0; for(const k in R.batches){ const b=R.batches[k]; b.cnt=0; b.sb=0; } for(const m of GGL) m.gg.cnt=0; R.bos=true; R.soluk=1; R.lb=0; R.lmN=-1; R.decals.length=0; R.glows.length=0; IMP.n=0; };
 const ONE=[1,1,1,1], ZERO=[0,0,0,0];
 // M yerel (pist) matrisi; gerçek 3B piste burada oturur
-R.add = function(name,M,tint=ONE,par=ZERO,far=false,extra=null){ const W=TR.cevir(M,R.s0); R.addW(name,W,W.h,tint,par,+far,extra); };
-R.addW = function(name,W,h,tint=ONE,par=ZERO,lod=0,extra=null){ const m=R.mesh[name]; const b=lod>1&&m.uzak?m.uzak:lod?m.far:m.near; const o=b.cnt*b.st; if(o+b.st>b.arr.length){ const n=new Float32Array(b.arr.length*2); n.set(b.arr); b.arr=n; } const A=b.arr; for(let i=0;i<12;i++) A[o+i]=W[i]; for(let i=0;i<4;i++){ A[o+12+i]=tint[i]; A[o+16+i]=par[i]; } if(b.char){ for(let i=0;i<8;i++) A[o+20+i]=extra[i]; A[o+28]=h; } else A[o+20]=h; b.cnt++; };
+// Görüş alanı dışındaki nesne hiç gönderilmez (kısa gölgesi için 2,5 m pay). Uzaklık eşiği yok: kaybolmayı yalnız görüş alanı belirler.
+R.add = function(name,M,tint=ONE,par=ZERO,far=false,extra=null){ const W=TR.cevir(M,R.s0), m=R.mesh[name]; if(R.duzlem){ const r=m.yr||(m.yr=Math.hypot(Math.max(-m.lo[0],m.hi[0]),Math.max(-m.lo[1],m.hi[1]),Math.max(-m.lo[2],m.hi[2]))), s=Math.sqrt(Math.max(W[0]*W[0]+W[4]*W[4]+W[8]*W[8],W[1]*W[1]+W[5]*W[5]+W[9]*W[9],W[2]*W[2]+W[6]*W[6]+W[10]*W[10])); if(!R.gor(W[3],W[7],W[11],r*s+2.5)) return; } R.addW(name,W,W.h,tint,par,Math.max(+far,R.lb),extra); };
+// hareketli nesnede yumuşak LOD: sınırdan önceki dörtte birlik bantta iki sürüm pikselleri paylaşır
+const LT=[1,1,1,1]; R.addL = function(name,M,tint,par,S){ const p=TR.nokta(R.s0-M[11],M[3],0), d=Math.hypot(p[0]-R.goz[0],p[2]-R.goz[2]), i=d<S[0]?0:d<S[1]?1:2, sn=S[i]; if(i<2&&d>sn*.75&&R.soluk===1){ const f=1-(d-sn*.75)/(sn*.25); if(f>.02&&f<.98){ LT[0]=tint[0]; LT[1]=tint[1]; LT[2]=tint[2]; LT[3]=f; R.add(name,M,LT,par,i); LT[3]=-f; R.add(name,M,LT,par,i+1); return; } if(f<=.02){ R.add(name,M,tint,par,i+1); return; } } R.add(name,M,tint,par,i); };
+// yalnız gölge düşüren (ekranda olmayan) duran nesneler
+const GGL=[]; R.addG = function(m,W){ let g=m.gg; if(!g){ g=m.gg={arr:new Float32Array(21*16),cnt:0,buf:gl.createBuffer()}; GGL.push(m); } const o=g.cnt*21; if(o+21>g.arr.length){ const n=new Float32Array(g.arr.length*2); n.set(g.arr); g.arr=n; } g.arr.set(W,o); g.cnt++; };
+R.addW = function(name,W,h,tint=ONE,par=ZERO,lod=0,extra=null){ const m=R.mesh[name]; const b=lod>1&&m.uzak?m.uzak:lod?m.far:m.near; const o=b.cnt*b.st; if(o+b.st>b.arr.length){ const n=new Float32Array(b.arr.length*2); n.set(b.arr); b.arr=n; } const A=b.arr; for(let i=0;i<12;i++) A[o+i]=W[i]; for(let i=0;i<4;i++){ A[o+12+i]=tint[i]; A[o+16+i]=par[i]; } if(R.soluk<1&&!b.char) A[o+15]*=R.soluk; if(b.char){ for(let i=0;i<8;i++) A[o+20+i]=extra[i]; if(R.soluk<1) A[o+27]=1-R.soluk; A[o+28]=h; } else A[o+20]=h; b.cnt++; };
 // ---- uzak resim modeller
 const IMP={ sira:{}, arr:new Float32Array(14*1024), n:0, C:[160,240] };
 R.impKur=function(adlar){ const [cw,ch]=IMP.C, w=cw*8, h=ch*8, tx=()=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texStorage2D(gl.TEXTURE_2D,4,gl.RGBA8,w,h); for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v); return t; }; IMP.c=tx(); IMP.nr=tx(); const fb=gl.createFramebuffer(), d=gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,IMP.c,0); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,IMP.nr,0); gl.bindRenderbuffer(gl.RENDERBUFFER,d); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d); gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
@@ -319,28 +346,39 @@ function buildParticles(){ R.pvao=gl.createVertexArray(); gl.bindVertexArray(R.p
 // ---- çizim
 function setEnv(u,E){ gl.uniform3fv(u.uSun,E.sun); gl.uniform3fv(u.uSunCol,E.sunCol); gl.uniform3fv(u.uSunV,E.sunV); gl.uniform3fv(u.uZen,E.zen); gl.uniform3fv(u.uHor,E.hor); gl.uniform3fv(u.uGlow,E.glow); gl.uniform3fv(u.uGnd,E.gnd); gl.uniform3fv(u.uFog,E.fog); gl.uniform3fv(u.uCam,E.cam); gl.uniform1f(u.uFogD,E.fogD); gl.uniform1f(u.uWet,E.wet); gl.uniform1f(u.uNight,E.night); gl.uniform1f(u.uT,E.t%1000); gl.uniform1f(u.uScroll,E.scroll); gl.uniform1f(u.uPas,E.pas); gl.uniform1f(u.uLamp,E.lamp); gl.uniform4fv(u.uPL,E.plw); gl.uniform3fv(u.uPC,E.pc); gl.uniform2fv(u.uYon,E.yon); gl.uniform1f(u.uKan,E.kan); gl.uniform4fv(u.uLm,E.lm); bindT(7,R.noise,u.uNoise); }
 function bindT(i,t,loc){ if(loc===undefined) return; gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,t); gl.uniform1i(loc,i); }
-function setLight(u){ gl.uniformMatrix4fv(u.uSVP,false,R.svp); gl.uniform1f(u.uShOn,1); gl.uniform1f(u.uShT,1.7/R.sh.s); bindT(6,R.sh.t,u.uSh); }
-function drawBatches(pass,E,VP){ // pass: 0 ana, 1 yansıma, 2 gölge
-  for(const ch of [false,true]){ const pr=pass===2?(ch?R.P.shC:R.P.shM):(ch?R.P.char:R.P.model),u=pr.u; let init=false;
-    for(const k in R.batches){ const b=R.batches[k]; if(!b.cnt||!!b.char!==ch) continue; const m=b.m,mt=m.mat; if(pass===2&&(mt.shadow===false||b===m.uzak)) continue; if(pass===1&&mt.refl===false) continue;
-      if(!init){ init=true; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uVP,false,VP); if(pass!==2){ setEnv(u,E); setLight(u); gl.uniform1f(u.uMir,pass===1?-1:1); } }
+function setLight(u){ gl.uniformMatrix4fv(u.uSVP,false,R.svp); gl.uniformMatrix4fv(u.uSVP2,false,R.svp2); gl.uniform1f(u.uShT2,1.1/R.sh2.s); bindT(12,R.sh2.t,u.uSh2); gl.uniform1f(u.uShOn,1); gl.uniform1f(u.uShT,1.7/R.sh.s); bindT(6,R.sh.t,u.uSh); }
+// gölge geçişi: duran nesneler kendi listesinden (ekran dışındakiler dahil), hareketliler ana listenin sonundan
+function golgeCiz(VP,sabit){ for(const ch of [false,true]){ if(ch&&sabit) break; const pr=ch?R.P.shC:R.P.shM,u=pr.u; let init=false; const bas=()=>{ if(!init){ init=true; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uVP,false,VP); } };
+    if(!ch) for(const m of GGL){ const g=m.gg; if(!g.cnt) continue; bas(); const v=m.kaba||sabit&&m.uzak||m.far; gl.uniform3fv(u.uLo,m.lo); gl.uniform3fv(u.uHi,m.hi); gl.bindVertexArray(v.vao); gl.bindBuffer(gl.ARRAY_BUFFER,g.buf); gl.bufferData(gl.ARRAY_BUFFER,g.arr.subarray(0,g.cnt*21),gl.DYNAMIC_DRAW); instAttrs(false); gl.drawElementsInstanced(gl.TRIANGLES,v.n,gl.UNSIGNED_SHORT,0,g.cnt); gl.bindBuffer(gl.ARRAY_BUFFER,v.buf); instAttrs(false); R.calls++; R.tris+=v.n/3*g.cnt; }
+    if(sabit) continue; for(const k in R.batches){ const b=R.batches[k], n=b.cnt-b.sb; if(n<=0||!!b.char!==ch) continue; const m=b.m; if(m.mat.shadow===false||b===m.uzak) continue; bas(); gl.uniform3fv(u.uLo,m.lo); gl.uniform3fv(u.uHi,m.hi); if(ch){ bindT(5,m.an,u.uAn); gl.uniform1i(u.uNV,m.nv); } const v=ch?b:m.kaba||m.far; gl.bindVertexArray(v.vao); gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); instAttrs(ch,b.sb*b.st*4); gl.drawElementsInstanced(gl.TRIANGLES,v.n,gl.UNSIGNED_SHORT,0,n); gl.bindBuffer(gl.ARRAY_BUFFER,v.buf); instAttrs(ch); R.calls++; R.tris+=v.n/3*n; } } }
+// yakından uzağa çizim: öndeki nesne derinliği önce yazar, arkasındaki pikseller boşuna boyanmaz. Görüntü değişmez.
+const SIRA=[]; function sirala(){ const e=R.goz; SIRA.length=0; for(const k in R.batches){ const b=R.batches[k]; if(!b.cnt) continue; const a=b.arr,st=b.st; let d=1e12; for(let i=0,o=0;i<b.cnt;i++,o+=st){ const x=a[o+3]-e[0],y=a[o+7]-e[1],z=a[o+11]-e[2],q=x*x+y*y+z*z; if(q<d) d=q; } const h=Math.hypot(a[0],a[4],a[8])*Math.max(b.m.hi[0],b.m.hi[2])*.5; b.uz=Math.sqrt(d)-h; SIRA.push(b); } SIRA.sort((a,b)=>a.uz-b.uz); }
+function drawBatches(pass,E,VP){ if(pass===0||R.ref) sirala(); // pass: 0 ana, 1 yansıma
+  for(const ch of [false,true]){ const pr=ch?R.P.char:R.P.model,u=pr.u; let init=false;
+    for(const b of SIRA){ if(!!b.char!==ch) continue; const m=b.m,mt=m.mat; if(pass===1&&mt.refl===false) continue;
+      if(!init){ init=true; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uVP,false,VP); setEnv(u,E); setLight(u); gl.uniform1f(u.uMir,pass===1?-1:1); }
       gl.uniform3fv(u.uLo,m.lo); gl.uniform3fv(u.uHi,m.hi); if(ch){ bindT(5,m.an,u.uAn); gl.uniform1i(u.uNV,m.nv); }
-      if(pass!==2){ bindT(0,mt.tex,u.uTex); gl.uniform4f(u.uMat,mt.r,mt.m||0,mt.c||0,mt.b||0); gl.uniform4f(u.uMat2,mt.kind||0,mt.two?1:0,0,0); }
-      let bb=b; const kb=m.kaba||m.far; if((pass===1||pass===2&&!ch)&&kb!==b&&m.uzak!==b){ // yansımada hafif sürüm
+      { bindT(0,mt.tex,u.uTex); gl.uniform4f(u.uMat,mt.r,mt.m||0,mt.c||0,mt.b||0); gl.uniform4f(u.uMat2,mt.kind||0,mt.two?1:0,mt.nt&&R.q>0?1:0,0); if(mt.mr){ bindT(10,mt.nt||R.white,u.uNt); bindT(11,mt.mr,u.uMr); gl.uniform4f(u.uMat3,mt.ref,mt.zs,0,mt.teker); gl.uniform3fv(u.uBc,mt.bc); } }
+      let bb=b; const kb=m.kaba||m.far; if(pass===1&&kb!==b&&m.uzak!==b){ // yansımada hafif sürüm
         const fb=kb; gl.bindVertexArray(fb.vao); gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); instAttrs(ch); gl.drawElementsInstanced(gl.TRIANGLES,fb.n,gl.UNSIGNED_SHORT,0,b.cnt); gl.bindBuffer(gl.ARRAY_BUFFER,fb.buf); instAttrs(ch); R.calls++; R.tris+=fb.n/3*b.cnt; continue; }
       gl.bindVertexArray(bb.vao); gl.drawElementsInstanced(gl.TRIANGLES,b.n,gl.UNSIGNED_SHORT,0,b.cnt); R.calls++; R.tris+=b.n/3*b.cnt; } } }
 function full(){ gl.bindVertexArray(R.vao0); gl.drawArrays(gl.TRIANGLES,0,3); }
 function invert(m){ const a=m,o=new Float32Array(16); const b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14]; const d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
   o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d;o[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*d;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d;o[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*d;o[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*d;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d;o[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*d;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d;o[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*d;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d;o[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*d;o[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*d;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d;o[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*d;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d; return o; }
 // gölge: kameranın önündeki 34 m yarıçap, doku ızgarasına oturur (titremez)
-function shadowMatrix(E){ const L=E.sun, r=34, e=R.goz, f=R.ileri, c=[e[0]+f[0]*27,R.yolY,e[2]+f[1]*27]; const V=M4.look([L[0]*90,L[1]*90,L[2]*90],[0,0,0],[0,1,0]); const x=V[0]*c[0]+V[4]*c[1]+V[8]*c[2]+V[12], y=V[1]*c[0]+V[5]*c[1]+V[9]*c[2]+V[13], z=V[2]*c[0]+V[6]*c[1]+V[10]*c[2]+V[14], q=2*r/R.sh.s, X=Math.round(x/q)*q, Y=Math.round(y/q)*q; return M4.mul(M4.ortho(X-r,X+r,Y-r,Y+r,-z-75,-z+55),V); }
+function shadowMatrix(E,r=34,on=27,sh=R.sh,ust=55){ const L=E.sun, e=R.goz, f=R.ileri, c=[e[0]+f[0]*on,R.yolY,e[2]+f[1]*on]; const V=M4.look([L[0]*90,L[1]*90,L[2]*90],[0,0,0],[0,1,0]); const x=V[0]*c[0]+V[4]*c[1]+V[8]*c[2]+V[12], y=V[1]*c[0]+V[5]*c[1]+V[9]*c[2]+V[13], z=V[2]*c[0]+V[6]*c[1]+V[10]*c[2]+V[14], q=2*r/sh.s, X=Math.round(x/q)*q, Y=Math.round(y/q)*q; return M4.mul(M4.ortho(X-r,X+r,Y-r,Y+r,-z-75-r*.5,-z+ust),V); }
+// ışığın gördüğü kutuya giren bütün duran nesneler gölge düşürür; kamera görmese bile
+const gIc=(S,x,y,z,r,R1)=>Math.abs(S[0]*x+S[4]*y+S[8]*z+S[12])<1+r/R1&&Math.abs(S[1]*x+S[5]*y+S[9]*z+S[13])<1+r/R1;
+function golgeListe(S,R1,min){ const e=R.goz, m2=(R1*2+140)**2; for(const b of DN.kova){ if((b.x-e[0])**2+(b.z-e[2])**2>m2||!gIc(S,b.x,b.y,b.z,b.r,R1)) continue; for(const o of b.L){ const m=R.mesh[o.k]; if(o.r<min||m.mat.shadow===false||!gIc(S,o.x,o.y,o.z,o.r,R1)) continue; R.addG(m,o.W); } } }
+// uzak gölge haritası: yalnız duran nesneler; 12 m ilerleyince ya da güneş yeterince dönünce yenilenir
+const UG={x:1e9,z:0,sx:0,sy:0,sz:0,g:null}; function uzakGolge(E){ const e=R.goz,f=R.ileri,s=E.sun, x=e[0]+f[0]*105,z=e[2]+f[1]*105; if(R.svp2&&UG.g===R.gvao&&(x-UG.x)**2+(z-UG.z)**2<144&&Math.abs(s[0]-UG.sx)+Math.abs(s[1]-UG.sy)+Math.abs(s[2]-UG.sz)<.006) return; UG.x=x; UG.z=z; UG.sx=s[0]; UG.sy=s[1]; UG.sz=s[2]; UG.g=R.gvao; UG.say=(UG.say||0)+1; R.svp2=shadowMatrix(E,150,105,R.sh2,120); for(const m of GGL) m.gg.cnt=0; if(typeof DN!=='undefined'&&DN.hazir) golgeListe(R.svp2,150,1.7); gl.bindFramebuffer(gl.FRAMEBUFFER,R.sh2.fb); gl.viewport(0,0,R.sh2.s,R.sh2.s); gl.clear(gl.DEPTH_BUFFER_BIT); gl.polygonOffset(3,8); golgeCiz(R.svp2,true); gl.polygonOffset(1.5,3); for(const m of GGL) m.gg.cnt=0; }
 R.render = function(E,view){ // view: eye,at,fov,roll
-  R.resize(); R.tris=R.calls=0; const {w,h}=R; R.s0=E.scroll; R.prep(E,view); const V=R.V, VP=R.VP; { const f=TR.cerceve(R.s0-Math.min(0,view.eye[2]-6)); R.yolY=f.y; E.yon=[R.ileri[0],-R.ileri[1]]; E.kan=1-TR.deniz(R.s0)*.75; E.plw=E.plw||new Float32Array(12); for(let i=0;i<12;i+=4){ const p=E.pl[i+3]>0?TR.nokta(R.s0-E.pl[i+2],E.pl[i],E.pl[i+1]):[0,0,0]; E.plw.set([p[0],p[1],p[2],E.pl[i+3]],i); } E.lm=E.lm||new Float32Array(24); E.lm.fill(0); if(E.lamp>.01&&R.lambalar) R.lambalar(E.lm); }
+  R.resize(); R.tris=R.calls=0; const {w,h}=R; R.s0=E.scroll; R.prep(E,view); const V=R.V, VP=R.VP; { const f=TR.cerceve(R.s0-Math.min(0,view.eye[2]-6)); R.yolY=f.y; E.yon=[R.ileri[0],-R.ileri[1]]; E.kan=1-TR.deniz(R.s0)*.75; E.plw=E.plw||new Float32Array(12); for(let i=0;i<12;i+=4){ const p=E.pl[i+3]>0?TR.nokta(R.s0-E.pl[i+2],E.pl[i],E.pl[i+1]):[0,0,0]; E.plw.set([p[0],p[1],p[2],E.pl[i+3]],i); } E.lm=R.lm; if(!(E.lamp>.01&&R.lmN>=0)) E.lm.fill(0); }
   const inv=invert(VP);
   for(const k in R.batches){ const b=R.batches[k]; if(b.cnt){ gl.bindBuffer(gl.ARRAY_BUFFER,b.buf); gl.bufferData(gl.ARRAY_BUFFER,b.arr.subarray(0,b.cnt*b.st),gl.DYNAMIC_DRAW); } }
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   // gölge
-  R.svp=shadowMatrix(E); gl.bindFramebuffer(gl.FRAMEBUFFER,R.sh.fb); gl.viewport(0,0,R.sh.s,R.sh.s); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5,3); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,null); drawBatches(2,E,R.svp); gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5,3); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D,null); uzakGolge(E); R.svp=shadowMatrix(E); if(!R.bos&&typeof DN!=='undefined'&&DN.hazir&&!G.pas) golgeListe(R.svp,34,0); gl.bindFramebuffer(gl.FRAMEBUFFER,R.sh.fb); gl.viewport(0,0,R.sh.s,R.sh.s); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5,3); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,null); golgeCiz(R.svp); gl.disable(gl.POLYGON_OFFSET_FILL);
   const sky=mir=>{ const u=R.P.sky.u; gl.useProgram(R.P.sky.p); setEnv(u,E); gl.uniformMatrix4fv(u.uInv,false,inv); gl.uniform1f(u.uMir,mir); gl.uniform1f(u.uStar,E.star); bindT(0,R.line,u.uLine); full(); };
   // yansıma
   if(R.ref){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,null); gl.bindFramebuffer(gl.FRAMEBUFFER,R.ref.fb); gl.viewport(0,0,R.ref.w,R.ref.h); gl.clear(gl.DEPTH_BUFFER_BIT); drawBatches(1,E,VP); sky(-1); drawParts(R.glows,VP,V,E,true); gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]); gl.bindTexture(gl.TEXTURE_2D,R.ref.t); gl.generateMipmap(gl.TEXTURE_2D); }
@@ -360,7 +398,7 @@ R.render = function(E,view){ // view: eye,at,fov,roll
   gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,w,h); { const u=R.P.post.u; gl.useProgram(R.P.post.p); bindT(0,R.scene.t,u.uA); bindT(1,R.bout.t,u.uB); bindT(2,R.ray.t,u.uC); gl.uniform1f(u.uExp,E.exp); gl.uniform1f(u.uSpd,E.speedFx||0); gl.uniform1f(u.uT2,E.t%10); gl.uniform1f(u.uRay,rayK); gl.uniform1f(u.uIsi,E.isi||0); gl.uniform1f(u.uHurt,E.hurt||0); { const h=rahat()?1:0; gl.uniform1f(u.uRah,h); gl.uniform1f(u.uSat,E.sat*(1-.1*h)); gl.uniform1f(u.uBl,(E.bloom||.5)*(1-.4*h)); } gl.uniform3fv(u.uLift,E.lift); gl.uniform3fv(u.uGain,E.gain); gl.uniform2f(u.uRes,w,h); full(); }
   gl.bindVertexArray(null);
 };
-let PBUF=new Float32Array(8192); R.glows=[];
+R.lm=new Float32Array(24); let PBUF=new Float32Array(8192); R.glows=[];
 function drawParts(a,VP,V,E,mir){ if(!a.length) return; const u=R.P.part.u, n=a.length/12; gl.useProgram(R.P.part.p); gl.uniformMatrix4fv(u.uVP,false,VP); gl.uniform3f(u.uRt,V[0],V[4],V[8]); gl.uniform3f(u.uUp,V[1],V[5],V[9]); bindT(0,R.ptex,u.uTex); if(PBUF.length<n*15) PBUF=new Float32Array(n*30); const f=PBUF, q=PC0; let m=0; for(let i=0;i<n;i++){ const o=i*12, x=a[o], c=TR.cerceve(R.s0-a[o+2],q), yh=c.y+TR.yuk(c,x), p=m*15; const wx=c.x+c.cos*x, wz=c.z+c.sin*x; if(!R.gor(wx,yh+a[o+1],wz,a[o+3]*Math.max(1,a[o+9])+.5)) continue; f[p]=wx; f[p+1]=mir?yh-a[o+1]:yh+a[o+1]; f[p+2]=wz; for(let k=3;k<12;k++) f[p+k]=a[o+k]; f[p+12]=c.yaw+(a[o+11]>.5?a[o+8]:0); f[p+13]=c.g; f[p+14]=Math.abs(x)<c.w+.3?-Math.tan(c.b):0; m++; } if(!m) return; gl.bindVertexArray(R.pvao); gl.bindBuffer(gl.ARRAY_BUFFER,R.pbuf); gl.bufferData(gl.ARRAY_BUFFER,f.subarray(0,m*15),gl.DYNAMIC_DRAW); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2,-4); gl.drawArraysInstanced(gl.TRIANGLES,0,6,m); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND); }
 const PC0={};
 

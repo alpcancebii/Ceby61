@@ -13,7 +13,7 @@ async function getir(url,tip,n=5){ let h; for(let i=0;i<n;i++){ const k=new Abor
 const loadImage = async url => { let h; for(let i=0;i<5;i++){ try{ return await new Promise((ok,no)=>{ const m=new Image(); m.onload=()=>ok(m); m.onerror=()=>no(1); m.src=url+(i?'?d='+i:''); }); }catch(e){ await bekle(500*(i+1)*(i+1)); } } const e=new Error('resim '+url); e.tur='ag'; throw e; };
 
 async function loadAssets(prog){
-  const man=await getir('assets.json','json'); prog(.03);
+  const vx=AM.basla().then(()=>AM.iste(Sv.krt)); const man=await getir('assets.json','json'); prog(.03);
   const u8=new Uint8Array(man.bytes); let sira=0,biten=0; const isci=async()=>{ while(sira<man.parts){ const i=sira++; const bin=atob(await getir('veri/'+i+'.json','json')), o=i*man.partBytes; for(let j=0;j<bin.length;j++) u8[o+j]=bin.charCodeAt(j); prog(.03+.67*(++biten/man.parts)); } }; await Promise.all([isci(),isci(),isci()]); const buf=u8.buffer; prog(.74);
   let uz={}; try{ uz=await getir('veri/uzak.json','json',2); }catch(e){} const u16=b=>{ const q=atob(b), a=new Uint8Array(q.length); for(let i=0;i<q.length;i++) a[i]=q.charCodeAt(i); return new Uint16Array(a.buffer); };
   const names=Object.keys(man.models), extra=['road','road_n','walk','walk_n','noise','tabela']; const im=await Promise.all(names.map(n=>loadImage(man.models[n].tex)).concat(extra.map(n=>loadImage('tex/'+n+'.jpg')))); prog(.84);
@@ -21,7 +21,7 @@ async function loadAssets(prog){
   for(let i=0;i<names.length;i++){ const k=names[i],m=man.models[k],mat=Object.assign({tex:texture(im[i])},MAT[k]); const uv=new Uint16Array(buf,m.uv,m.n*2), idx=new Uint16Array(buf,m.idx,m.tris*3);
     if(m.anims) charMesh(k,m,buf,uv,idx,mat); else R.addMesh(k,{pos:new Int16Array(buf,m.pos,m.n*3),uv,nrm:new Uint8Array(buf,m.nrm,m.n*4),idx,lidx:uz.orta&&uz.orta[k]?u16(uz.orta[k]):new Uint16Array(buf,m.lidx,m.lod*3),uidx:uz.uzak&&uz.uzak[k]&&u16(uz.uzak[k]),kidx:uz.kaba&&uz.kaba[k]&&u16(uz.kaba[k]),lo:m.lo,hi:m.hi},mat);
     if(m.anims){ prog(.84+.12*i/names.length); await new Promise(r=>setTimeout(r)); } }
-  buildProps(ex('tabela')); prog(.98); await new Promise(r=>setTimeout(r)); if(document.readyState==='loading') await new Promise(r=>addEventListener('DOMContentLoaded',r)); buildGround(); R.impKur(['bld1','bld2','bld3','bld4','tree','taxi','redcar','policecar']); dunyaKur(); prog(1);
+  await vx; buildProps(ex('tabela')); prog(.98); await new Promise(r=>setTimeout(r)); if(document.readyState==='loading') await new Promise(r=>addEventListener('DOMContentLoaded',r)); buildGround(); R.impKur(['bld1','bld2','bld3','bld4','tree','taxi','redcar','policecar']); dunyaKur(); prog(1);
 }
 function charMesh(k,m,buf,uv,idx,mat){
   const nv=m.nv, map=new Uint16Array(buf,m.map,m.n), clips=[]; let start=0; ANIM[k]={}; const sp=[0,1,2].map(a=>m.hi[a]-m.lo[a]);
