@@ -4,7 +4,7 @@ const FS={ yan:false, red:false };
   const tam=()=>!!(document.fullscreenElement||document.webkitFullscreenElement), izin=()=>!!req&&!FS.red&&(document.fullscreenEnabled||document.webkitFullscreenEnabled), dik=()=>innerWidth<innerHeight;
   let ist=oku();
   FS.mod=()=>izin()?'tam':dik()?'yan':''; // '' = bu cihazda yapılacak bir şey kalmadı, tuş gizlenir
-  FS.ciz=()=>{ const m=FS.mod(), a=tam()||FS.yan; for(const b of document.querySelectorAll('.fsB,.fsI')){ b.classList.toggle('hidden',!m); if(b.classList.contains('fsB')) b.textContent=m==='tam'?(tam()?'Tam ekrandan çık':'Tam ekran'):a?'Dik ekrana dön':'Yan ekran'; } };
+  FS.ciz=()=>{ const m=FS.mod(), a=tam()||FS.yan; for(const b of document.querySelectorAll('.fsB,.fsI')){ b.classList.toggle('hidden',!m||FS.yan); if(b.classList.contains('fsB')) b.textContent=m==='tam'?(tam()?'Tam ekrandan çık':'Tam ekran'):a?'Dik ekrana dön':'Yan ekran'; } };
   // yan modda yatay ekran kurallarını elle aç
   const kural=v=>{ for(const s of document.styleSheets){ let R; try{ R=s.cssRules; }catch(e){ continue; } for(const r of R) if(r.media){ const o=r._o||(r._o=r.media.mediaText); if(/orientation|max-height/.test(o)) r.media.mediaText=v?'all':o; } } };
   const uygula=()=>{ if(document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='range') return; if(window.visualViewport&&visualViewport.scale>1.02) return; FS.en=innerWidth; const v=ist&&dik(); H.style.setProperty('--uz',innerHeight+'px'); H.style.setProperty('--en',innerWidth+'px'); if(v!==FS.yan){ FS.yan=v; H.classList.toggle('yan',v); kural(v); } FS.ciz(); };

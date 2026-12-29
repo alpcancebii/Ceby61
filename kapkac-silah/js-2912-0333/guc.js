@@ -27,7 +27,7 @@ const ET=['hay','kal','yuk','emp','kars','kor']; // etki süreleri (sn), yarış
 const gucAl=(k,it,n)=>{ k.item=it; k.mrm=it==='uclu'?clamp(n||cg.uclu.adet,1,cg.uclu.adet):0; };
 const cg=CFG.guc;
 
-const uid=k=>CHR[k.chr].id, ult=()=>false; // ulti kaldırıldı
+const uid=()=>'haktan', ult=()=>false; // ulti kaldırıldı
 const takim=(a,b)=>a&&b&&a.tm&&a.tm===b.tm, dost=(k,by)=>{ const o=kById(by); return o&&o!==k&&takim(k,o); };
 // ---- ortak yardımcılar
 const ilkKez=p=>{ if(K.gor.has(p)) return false; K.gor.add(p); return true; };
