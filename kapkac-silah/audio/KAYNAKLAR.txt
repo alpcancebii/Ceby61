@@ -29,3 +29,5 @@ WAV dosyaları düzenlenmiş 44,1 kHz 16 bit mono kopyalardır. Kaynağa göre k
 887837  UI  Click 2 by CAT-FOX_ALEX • https://freesound.org/people/CAT-FOX_ALEX/sounds/887837/
 
 silah/g*.mp3, *Pat.mp3, *Vur.mp3  CADDE için tools/silah/ses.py ile sentezlendi. Dış kayıt kullanılmadı.
+
+menu/menu_sarki.mp3  Menü şarkısı ("Çıta"), oyunun sahibinin verdiği dosya.

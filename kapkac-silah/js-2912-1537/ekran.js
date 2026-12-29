@@ -24,7 +24,7 @@ const sX=e=>FS.yan?e.clientY:e.clientX, sY=e=>FS.yan?(FS.en||innerWidth)-e.clien
   for(const n of ['gesturestart','gesturechange','gestureend','dblclick']) D.addEventListener(n,kes,o);
   D.addEventListener('touchmove',e=>{ if(e.touches.length>1||(e.scale!==undefined&&e.scale!==1)) kes(e); },o);
   // sürüş tuşları pointer olayıyla çalışır: dokunmanın varsayılan işi (çift dokun-büyüt, seçim, büyüteç) gereksiz
-  D.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#kPad,.kb,#kNit,#kRear')) kes(e); },o);
+  D.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#kPad,.kb,#kNit,#kRear,#kEnv')) kes(e); },o);
   let son=0; D.addEventListener('touchend',e=>{ const t=Date.now(), b=e.target.closest&&e.target.closest('button,input,a,.scroll,img'); if(t-son<320&&!b) kes(e); son=t; },o);
   // yine de büyürse eski haline döndür
   const V=window.visualViewport, M=D.querySelector('meta[name=viewport]'); let ek=0; if(V&&M){ const m=M.content; V.addEventListener('resize',()=>{ if(V.scale>1.02&&!ek){ ek=1; M.content=m+', minimum-scale=1'; scrollTo(0,0); setTimeout(()=>{ M.content=m; ek=0; },350); } }); } }
