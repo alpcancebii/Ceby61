@@ -4,7 +4,7 @@ const FS={ yan:false, red:false };
   const tam=()=>!!(document.fullscreenElement||document.webkitFullscreenElement), izin=()=>!!req&&!FS.red&&(document.fullscreenEnabled||document.webkitFullscreenEnabled), dik=()=>innerWidth<innerHeight;
   let ist=oku();
   FS.mod=()=>izin()?'tam':dik()?'yan':''; // '' = bu cihazda yapılacak bir şey kalmadı, tuş gizlenir
-  FS.ciz=()=>{ const m=FS.mod(), a=tam()||FS.yan; for(const b of document.querySelectorAll('.fsB,.fsI')){ b.classList.toggle('hidden',!m); if(b.classList.contains('fsB')) b.textContent=m==='tam'?(tam()?'Tam ekrandan çık':'Tam ekran'):a?'Dik ekrana dön':'Yan ekran'; } };
+  FS.ciz=()=>{ const m=FS.mod(), a=tam()||FS.yan; for(const b of document.querySelectorAll('.fsB,.fsI')){ b.classList.toggle('hidden',!m||FS.yan); if(b.classList.contains('fsB')) b.textContent=m==='tam'?(tam()?'Tam ekrandan çık':'Tam ekran'):a?'Dik ekrana dön':'Yan ekran'; } };
   // yan modda yatay ekran kurallarını elle aç
   const kural=v=>{ for(const s of document.styleSheets){ let R; try{ R=s.cssRules; }catch(e){ continue; } for(const r of R) if(r.media){ const o=r._o||(r._o=r.media.mediaText); if(/orientation|max-height/.test(o)) r.media.mediaText=v?'all':o; } } };
   const uygula=()=>{ if(document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='range') return; if(window.visualViewport&&visualViewport.scale>1.02) return; FS.en=innerWidth; const v=ist&&dik(); H.style.setProperty('--uz',innerHeight+'px'); H.style.setProperty('--en',innerWidth+'px'); if(v!==FS.yan){ FS.yan=v; H.classList.toggle('yan',v); kural(v); } FS.ciz(); };
@@ -24,7 +24,7 @@ const sX=e=>FS.yan?e.clientY:e.clientX, sY=e=>FS.yan?(FS.en||innerWidth)-e.clien
   for(const n of ['gesturestart','gesturechange','gestureend','dblclick']) D.addEventListener(n,kes,o);
   D.addEventListener('touchmove',e=>{ if(e.touches.length>1||(e.scale!==undefined&&e.scale!==1)) kes(e); },o);
   // sürüş tuşları pointer olayıyla çalışır: dokunmanın varsayılan işi (çift dokun-büyüt, seçim, büyüteç) gereksiz
-  D.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#kPad,.kb,#kNit,#kRear')) kes(e); },o);
+  D.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#kPad,.kb,#kNit,#kRear,#kEnv')) kes(e); },o);
   let son=0; D.addEventListener('touchend',e=>{ const t=Date.now(), b=e.target.closest&&e.target.closest('button,input,a,.scroll,img'); if(t-son<320&&!b) kes(e); son=t; },o);
   // yine de büyürse eski haline döndür
   const V=window.visualViewport, M=D.querySelector('meta[name=viewport]'); let ek=0; if(V&&M){ const m=M.content; V.addEventListener('resize',()=>{ if(V.scale>1.02&&!ek){ ek=1; M.content=m+', minimum-scale=1'; scrollTo(0,0); setTimeout(()=>{ M.content=m; ek=0; },350); } }); } }
