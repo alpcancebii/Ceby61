@@ -7,3 +7,5 @@ Veri tarihi: 27 Aralık 2026 (Overpass, osm_base 2026-12-27T00:20:28Z)
 Türetilmiş veriler aynı lisansla sunulur: veri/osm/track.json, veri/osm/coast.json,
 veri/osm/check.geojson ve js/sahil_veri.js (rota, kıyı, bina tabanları, park alanları).
 Oyunun kodu, modelleri ve sesleri bu lisansın kapsamında değildir.
+
+Bağdat Caddesi ve Ataşehir haritaları, 55 otobüs durağının yeri, adı, kodu ve hatları da (30 Aralık 2026 sorgusu) aynı kaynaktan gelir.
