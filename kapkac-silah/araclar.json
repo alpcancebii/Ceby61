@@ -18,6 +18,6 @@
   {"id": "minibus", "ad": "Minibüs Van", "model": null, "fiyat": 700, "nadirlik": 1, "maksHiz": 145.78, "hizlanma": 0.97, "yolTutus": 1, "drift": 0.97, "agirlik": 1500, "dayaniklilik": 1.18, "nitro": 1.04, "fren": 0.95, "bot": true},
   {"id": "traktor", "ad": "Yayla 4x4", "model": null, "fiyat": 1400, "nadirlik": 2, "maksHiz": 142.82, "hizlanma": 1.06, "yolTutus": 1.02, "drift": 0.95, "agirlik": 1750, "dayaniklilik": 1.25, "nitro": 0.98, "fren": 1, "bot": true},
   {"id": "dugun", "ad": "Düğün Sedanı", "model": null, "fiyat": 2500, "nadirlik": 3, "maksHiz": 150.96, "hizlanma": 0.96, "yolTutus": 1.02, "drift": 1, "agirlik": 1500, "dayaniklilik": 1.1, "nitro": 1.02, "fren": 0.96, "bot": true},
-  {"id": "vorx", "ad": "VORX R4", "model": "model/vorx_r4.glb", "fiyat": 0, "nadirlik": 0, "maksHiz": 148, "hizlanma": 1, "yolTutus": 1, "drift": 1, "agirlik": 1100, "dayaniklilik": 1, "nitro": 1, "fren": 1, "bot": true, "lod": "model/vorx_lod.json", "egzoz": [[0.6, 0.3, 2.18]], "plaka": [0, 0.53, 2.236]}
+  {"id": "vorx", "ad": "VORX R4", "model": "model/vorx_r5.glb", "fiyat": 0, "nadirlik": 0, "maksHiz": 148, "hizlanma": 1, "yolTutus": 1, "drift": 1, "agirlik": 1100, "dayaniklilik": 1, "nitro": 1, "fren": 1, "bot": true, "lod": "model/vorx_lod5.json", "stoplar": [[0.63, 0.80, 2.10]], "farlar": [[0.70, 0.62, -2.02]], "egzoz": [[0.6, 0.3, 2.18]], "plaka": [0, 0.53, 2.236]}
  ]
 }
