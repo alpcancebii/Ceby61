@@ -12,7 +12,7 @@ MOODS.push(
  {n:'aksam', az:.15,el:.6,v:[.1,.12], sunCol:[.62,.74,1.3], zen:[.012,.026,.095], hor:[.13,.12,.25], glow:[.26,.20,.24], gnd:[.045,.045,.07], fog:[.085,.09,.17], fogD:1/185, wet:.35, night:1, lamp:1.15, star:.9, rain:0, exp:1.28, ray:.08, sat:1.12, lift:[.0,.007,.035], gain:[1.02,1.0,1.02]},
  {n:'gun', az:.25,el:.85,v:[.2,.7], sunCol:[6.2,5.4,4.4], zen:[.10,.26,.62], hor:[.50,.62,.78], glow:[.34,.30,.22], gnd:[.27,.26,.24], fog:[.52,.62,.76], fogD:1/210, wet:.12, night:0, lamp:0, star:0, rain:0, exp:.84, ray:.12, sat:1.1, lift:[.0,.004,.02], gain:[1.01,1.0,1.0]} );
 // yaz, cumartesi, 21.15: koyu lacivert gök, batı ufkunda son kızıllık, sıcak sokak ışığı
-MOODS.push({n:'cumartesi', az:.9,el:.55,v:[.62,.03], sunCol:[.10,.13,.24], zen:[.010,.022,.082], hor:[.070,.075,.150], glow:[.30,.13,.06], gnd:[.030,.028,.034], fog:[.050,.052,.092], fogD:1/420, wet:.012, night:1, lamp:1.05, star:.55, rain:0, exp:1.42, ray:0, sat:1.08, lift:[.0,.005,.022], gain:[1.02,1.0,.99]});
+MOODS.push({n:'cumartesi', az:.9,el:.55,v:[.62,.03], sunCol:[.11,.13,.21], zen:[.0105,.0205,.056], hor:[.074,.074,.112], glow:[.30,.14,.07], gnd:[.031,.029,.033], fog:[.056,.055,.076], fogD:1/440, wet:.012, night:1, lamp:1.05, star:.55, rain:0, exp:1.42, ray:0, sat:1.08, lift:[.0,.005,.022], gain:[1.02,1.0,.99]});
 const MD=Object.fromEntries(MOODS.map((m,i)=>[m.n,i]));
 // pist başına hava akışı; her adım yaklaşık 560 m'de yumuşakça değişir
 const HAVA={ cumartesi:['cumartesi','cumartesi','cumartesi','cumartesi','cumartesi'], tur:['gun','gun','golden','golden','gun'], sahil:['golden','golden','kizil','mor','aksam'], aksam:['kizil','mor','mavi','aksam','aksam'], yagmur:['mavi','gece','gece','gece','mavi'], safak:['safak','safak','gun','gun','gun'], dis:['golden','kizil','mor','aksam','safak','gun'] };
@@ -20,7 +20,8 @@ const SEMT_LEN=650, GUNES=.62; // güneşin dünya yönü: denizin üstü
 const mixv=(a,b,t)=>Array.isArray(a)?a.map((x,i)=>lerp(x,b[i],t)):lerp(a,b,t);
 const dirOf=(az,el)=>[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];
 function envAt(dist,t){ const Y=typeof K!=='undefined'&&K.on&&K.view==='yaris', L=Y?HAVA[TRK[K.trk].h]:HAVA.dis, md=Y?Math.max(0,dist-K.base):dist, k=md/(Y?(K.len>4000&&K.MD.race?K.len/4.7:560):1100), i=Math.floor(k), f=smooth(.45,1,k-i), q=j=>MOODS[MD[Y?L[Math.min(j,L.length-1)]:L[j%L.length]]]; const a=q(i), b=q(i+1); const E={}; for(const q in a) if(q!=='n') E[q]=mixv(a[q],b[q],f);
-  E.sun=dirOf(GUNES+E.az,E.el); E.sunV=dirOf(GUNES+E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.pl=new Float32Array(20); E.pc=new Float32Array(15); E.bloom=lerp(.28,.55,E.night); const sh=TR.deniz(dist+40); E.fogD*=lerp(.85,.5,sh); { const p=TR.nokta(dist,0,0); E.deniz=TR.kiyiUzak(p[0],p[2])>-760?1:0; } return E; }
+  E.sun=dirOf(GUNES+E.az,E.el); E.sunV=dirOf(GUNES+E.v[0],E.v[1]); E.scroll=dist; E.t=t; E.pas=0; E.pl=new Float32Array(20); E.pc=new Float32Array(15); E.bloom=lerp(.28,.55,E.night); const sh=TR.deniz(dist+40); E.fogD*=lerp(.85,.5,sh); E.nem=E.night*lerp(1/1150,1/560,sh)+E.rain/420; // kıyıda deniz nemi artar
+  { const p=TR.nokta(dist,0,0); E.deniz=TR.kiyiUzak(p[0],p[2])>-760?1:0; } return E; }
 const hash=n=>{ const x=Math.sin(n*127.1)*43758.5453; return x-Math.floor(x); };
 
 // ---- parçacıklar

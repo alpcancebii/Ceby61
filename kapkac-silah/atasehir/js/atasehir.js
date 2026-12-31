@@ -72,7 +72,7 @@ function geceKur(D){ D.sakin=s=>s>D.cukur.b0-6&&s<D.cukur.b1+6; const r=mulD(202
   DN.N=N; YAS.esya(N,D); dnBitir(); YP.yerlestir(); YAS.kur();
   DN.insan=[]; DN.tekne=[];
   { const c=document.createElement('canvas'); c.width=c.height=4; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,4,4); GE.ky=texture(c,{srgb:false,mip:false,wrap:false}); R.kiyiT=GE.ky; R.kiyiS=[0,0,1e-4,1e-4]; }
-  DN.bilgi={agac:n,nesne:N.length}; insanKur(); arKur(); arYerlesim(D); insanYerlesim(); masaKur(r,N); geZeminGL(); GE.hazir=true; }
+  DN.bilgi={agac:n,nesne:N.length}; insanKur(); arKur(); arYerlesim(D); insanYerlesim(); masaKur(r,N); YAS.yolIsik(); geZeminGL(); YAS.seritKur(); GE.hazir=true; }
 
 // ---- Ataşehir: arazi (SRTM), köprüler ve özel yapılar. Taban ve yer OSM'den; cephe biçimleri özgün modeldir, ölçüler işaretlendiği gibi TAHMİNİDİR.
 // arazi yüksekliği: yol yanında pist kotu, uzakta SRTM; O-2 altında yol çukuru
